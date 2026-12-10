@@ -2,6 +2,7 @@ import { stripVTControlCharacters } from "node:util";
 import { CustomEditor, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { matchesKey, truncateToWidth, wrapTextWithAnsi, type AutocompleteProvider, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { autocompleteHint, autocompleteTitle, ruleText } from "../../shared/autocomplete-widget.ts";
+import { hideCaret } from "../../shared/caret.ts";
 import { slashToken, type createSlashAnywhere } from "./slash-anywhere.ts";
 
 const BLUE_RAIL = "\x1b[38;2;90;175;255m│\x1b[39m ";
@@ -93,6 +94,7 @@ export class PipeCursorEditor extends CustomEditor {
 
 	render(width: number): string[] {
 		let lines = super.render(width);
+		if (!this.focused) lines = lines.map(hideCaret);
 		this.menuRows = undefined;
 		let boxBottom = lines.length - 1;
 

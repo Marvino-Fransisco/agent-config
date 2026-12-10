@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import assert from "node:assert/strict";
+import { CURSOR_MARKER, renderFakeCursor } from "@earendil-works/pi-tui";
 import extension from "../extensions/ui/index.ts";
 import { PipeCursorEditor } from "../extensions/ui/editor/pipe-cursor-editor.ts";
 import { contextReport, registerContextCommand } from "../extensions/ui/context.ts";
@@ -72,6 +73,22 @@ test("installs the editor, footer and topbar with shared branch data", () => {
   assert.doesNotMatch(editor.render(80).join("\n"), /Abort current run/);
   handlers.get("agent_settled")!({}, ctx);
   assert.equal(taskPrompt, undefined);
+});
+
+test("Main only renders a caret while focused without changing draft text", () => {
+  const editor = new PipeCursorEditor(
+    { isIdle: () => true, abort() {} },
+    { requestRender() {} } as never,
+    {} as never,
+    {} as never,
+  );
+  const caret = renderFakeCursor("a");
+  editor.focused = true;
+  (editor as any).lines = ["────", `dr${CURSOR_MARKER}${caret}ft`, "────"];
+  assert.equal(editor.render(5)[1], `dr${CURSOR_MARKER}${caret}ft`);
+  editor.focused = false;
+  (editor as any).lines = ["────", `dr${caret}ft`, "────"];
+  assert.equal(editor.render(5)[1], "draft");
 });
 
 test("only Enter confirms abort; dismissing or typing keeps the run and draft intact", () => {

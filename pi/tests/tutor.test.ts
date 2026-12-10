@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { ScrollView, VStack } from "@earendil-works/pi-tui";
+import { CURSOR_MARKER, renderFakeCursor, ScrollView, VStack } from "@earendil-works/pi-tui";
 import extension from "../extensions/tutor/index.ts";
 import { captureMain, searchMain } from "../extensions/tutor/context.ts";
 import { inspectPath, searchFiles, tutorTools } from "../extensions/tutor/files.ts";
@@ -214,6 +214,24 @@ test("the split keeps the native viewport and routes clicks in the main pane to 
   assert.equal(focused, editor);
   split.close();
   assert.equal(tui.layoutRoot, main);
+});
+
+test("Tutor hides its caret when focus returns to Main", () => {
+  const panel = createTutorPanel({ terminal: { rows: 24 }, requestRender() {} } as never,
+    { fg: (_role: string, text: string) => text } as never, {
+      root: process.cwd(), close() {}, ask: () => false, cancel() {}, action() {}, handle: () => undefined,
+      read: () => ({ partial: "", status: "", phase: "ready" }),
+    });
+  const frame = () => panel.render(60).join("\n");
+  const caret = renderFakeCursor(" ");
+  panel.focused = true;
+  panel.handleInput?.("a");
+  assert.ok(frame().includes(`a${CURSOR_MARKER}${caret}`));
+  panel.focused = false;
+  assert.ok(!frame().includes(caret));
+  assert.ok(!frame().includes(CURSOR_MARKER));
+  panel.focused = true;
+  assert.ok(frame().includes(`a${CURSOR_MARKER}${caret}`));
 });
 
 test("Tutor routes session title selection through its transcript, not the viewport frame", () => {

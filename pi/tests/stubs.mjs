@@ -16,6 +16,7 @@ export function findCutPoint(_entries, startIndex) {
 }
 
 export class CustomEditor {
+  focused = false;
   constructor(tui) { this.tui = tui; }
   handleInput(data) { this.lastInput = data; }
   render() { return this.lines ?? []; }
@@ -69,6 +70,7 @@ export class ScrollView extends VStack {
   scrollBy() {}
 }
 export const CURSOR_MARKER = "\x1b_pi:c\x07";
+export const renderFakeCursor = (text) => `\x1b_pi:fc\x07${text}\x1b_pi:/fc\x07`;
 export const isViewportTUI = (tui) => typeof tui.setLayoutRoot === "function";
 
 export class Text {
