@@ -7,6 +7,7 @@ A collection of extensions and skills for the [Pi coding agent](https://pi.dev/)
 | Feature | What it does |
 | --- | --- |
 | Main UI | Adds a startup dashboard, a path/model footer, and `/context` for a breakdown of context usage. |
+| Image preview | In Pi fullscreen with Kitty graphics, click an inline image for a centered preview, or run `/image-preview` to enlarge the last visible image. Press `Esc` or click the preview to close it. |
 | [Slash Anywhere](#slash-anywhere) | Run commands or stage skills without submitting the Main draft. Press `Alt+/` to open the picker. |
 | Tutor | `/tutor` opens a separate English-language chat for code explanations and read-only workspace investigation. It can put an approved summary into the Main draft without sending it. |
 | Teach | `/skill:teach <topic>` in Main builds a learning workspace in the current directory: mission, sources, HTML lessons, references, and learning records. In Tutor, `/teach <topic>` uses the guidance in chat without writing workspace files. |
