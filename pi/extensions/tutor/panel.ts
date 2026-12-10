@@ -111,7 +111,7 @@ export function createTutorPanel(tui: TUI, theme: Theme, callbacks: {
   function dock(width: number) {
     const { status, phase } = callbacks.read();
     const inner = Math.max(1, width - 4);
-    const footer = theme.fg("dim", "^G Main · ^C Stop · Esc Close");
+    const footer = theme.fg("dim", "Shift+Tab Switch pane · ^C Stop · Esc Close");
     const dialog = dialogs.active;
     input.focused = focused && !dialog;
     const inputLines = input.render(inner);
@@ -168,8 +168,7 @@ export function createTutorPanel(tui: TUI, theme: Theme, callbacks: {
     invalidate() { cached = undefined; partialMessage.invalidate(); input.invalidate(); dialogs.active?.component.invalidate(); },
     handleInput(data) {
       const dialog = dialogs.active;
-      if (matchesKey(data, "ctrl+g")) callbacks.handle()?.unfocus();
-      else if (dialog) {
+      if (dialog) {
         if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) dialogs.cancel();
         else dialog.component.handleInput?.(data);
       } else if (input.isShowingAutocomplete() && (matchesKey(data, "escape") || matchesKey(data, "pageUp") || matchesKey(data, "pageDown"))) {

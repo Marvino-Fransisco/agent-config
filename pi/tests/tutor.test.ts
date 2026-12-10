@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { CURSOR_MARKER, renderFakeCursor, ScrollView, VStack } from "@earendil-works/pi-tui";
+import { CURSOR_MARKER, renderFakeCursor, ScrollView, VStack, type TuiInputListener } from "@earendil-works/pi-tui";
 import extension from "../extensions/tutor/index.ts";
 import { captureMain, searchMain } from "../extensions/tutor/context.ts";
 import { inspectPath, searchFiles, tutorTools } from "../extensions/tutor/files.ts";
@@ -143,7 +143,7 @@ test("Tutor wheel scrolls without taking focus, and losing focus clears automati
   const frame = panel.render(60);
   assert.match(frame[0], /^╭ Tutor /);
   assert.doesNotMatch(frame.join("\n"), /│ > /);
-  assert.match(frame.join("\n"), /\^G Main · \^C Stop · Esc Close/);
+  assert.match(frame.join("\n"), /Shift\+Tab Switch pane · \^C Stop · Esc Close/);
   assert.doesNotMatch(frame.join("\n"), /Ctrl\+O/);
   panel.handleInput?.("\x0f");
   assert.deepEqual(actions, []);
@@ -176,10 +176,12 @@ test("the split keeps the native viewport and routes clicks in the main pane to 
   main.render = empty.render;
   const tutor = { ...empty, handleInput() {}, isInputRule: () => false };
   let focused = editor;
+  let input: TuiInputListener | undefined;
   const tui = {
     terminal: { columns: 120, rows: 32 }, layoutRoot: main,
     setLayoutRoot(root: typeof main) { this.layoutRoot = root; },
     getFocusedComponent: () => focused, setFocus(component: typeof editor) { focused = component; },
+    addInputListener(listener: TuiInputListener) { input = listener; return () => { input = undefined; }; },
     requestRender() {},
   };
   const split = splitTutor(tui as never, { fg: (_role: string, text: string) => text } as never, tutor)!;
@@ -203,16 +205,27 @@ test("the split keeps the native viewport and routes clicks in the main pane to 
   assert.equal(focused, tutor);
   columns.children[0].handleMouse({ type: "click", button: "left" });
   assert.equal(focused, editor);
-  split.handle.focus();
-  split.handle.unfocus();
+  assert.equal(input?.("\t"), undefined);
+  assert.deepEqual(input?.("\x1b[Z"), { consume: true });
+  assert.equal(focused, tutor);
+  assert.deepEqual(input?.("\x1b[9;2:2u"), { consume: true });
+  assert.deepEqual(input?.("\x1b[9;2:3u"), { consume: true });
+  assert.equal(focused, tutor);
+  assert.deepEqual(input?.("\x1b[Z"), { consume: true });
   assert.equal(focused, editor);
+  focused = { ...editor };
+  assert.equal(input?.("\x1b[Z"), undefined);
+  assert.notEqual(focused, editor);
+  focused = editor;
   assert.equal(tui.layoutRoot, root);
   split.handle.focus();
   tui.terminal.columns = 70;
   assert.equal(root.entries[0].visible(), false);
   await Promise.resolve();
   assert.equal(focused, editor);
+  assert.equal(input?.("\x1b[Z"), undefined);
   split.close();
+  assert.equal(input, undefined);
   assert.equal(tui.layoutRoot, main);
 });
 
@@ -260,6 +273,8 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
   let shutdown: () => void;
   let panel: any;
   let focused = false;
+  let input: TuiInputListener | undefined;
+  const main = { render: () => [], invalidate() {} };
   const frames: string[] = [];
   const requests: any[] = [];
   let mainDraft = "Existing Main draft";
@@ -297,9 +312,10 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
       setEditorText(text: string) { mainDraft = text; editorWrites++; },
       custom(factory: any, options: any) {
         return new Promise<void>((resolve) => {
-          panel = factory({ terminal: { rows: 24, columns: 120 }, requestRender() {
-            if (panel) frames.push(panel.render(60).join("\n"));
-          } }, { fg: (_kind: string, text: string) => text, bg: (_kind: string, text: string) => `\x1b[44m${text}\x1b[49m` }, {}, () => {
+          panel = factory({ terminal: { rows: 24, columns: 120 }, getFocusedComponent: () => focused ? panel : main,
+            addInputListener(listener: TuiInputListener) { input = listener; return () => { input = undefined; }; },
+            requestRender() { if (panel) frames.push(panel.render(60).join("\n")); },
+          }, { fg: (_kind: string, text: string) => text, bg: (_kind: string, text: string) => `\x1b[44m${text}\x1b[49m` }, {}, () => {
             focused = false;
             overlayClosed = true;
             resolve();
@@ -331,14 +347,14 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
   }
   shortcut!(ctx);
   await until(() => focused);
-  panel.handleInput("\x07");
+  assert.deepEqual(input?.("\x1b[Z"), { consume: true });
   assert.equal(focused, false);
-  shortcut!(ctx);
+  assert.deepEqual(input?.("\x1b[Z"), { consume: true });
   assert.equal(focused, true);
   for (const letter of "/actions") panel.handleInput(letter);
   await until(() => panel.render(60).some((line: string) => line.includes("Tutor commands")));
   panel.handleInput("\r");
-  assert.match(panel.render(60).join("\n"), /Ready to teach[\s\S]+Tutor actions[\s\S]+\^G Main/);
+  assert.match(panel.render(60).join("\n"), /Ready to teach[\s\S]+Tutor actions[\s\S]+Shift\+Tab Switch pane/);
   panel.handleInput("\x1b");
   await until(() => !panel.dialogs.active);
   branch.push(entry("post-open", "user", "Another withdrawal note"));
@@ -393,6 +409,7 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
   panel.handleInput("\r");
   await until(() => overlayClosed);
   assert.equal(focused, false);
+  assert.equal(input, undefined);
   assert.equal(editorWrites, 1);
   assert.equal(mainDraft, "Existing Main draft\n\nTutor discussion summary (approved by the user):\n\nEdited summary");
   shortcut!(ctx);

@@ -1,6 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { HStack, ScrollView, VStack, isViewportTUI, truncateToWidth, type Component, type TUI, type ViewportTUI } from "@earendil-works/pi-tui";
 import { ruleText } from "../shared/autocomplete-widget.ts";
+import { bindTutorFocus } from "./focus.ts";
 
 export function measureViewportHeight(tui: TUI): () => string[] {
   let rows: string[] = [];
@@ -97,13 +98,16 @@ export function splitTutor(tui: TUI, theme: Theme, tutor: Component) {
     { component: main, basis: 0, grow: 1, visible: () => !eligible() },
   ]);
   tui.setLayoutRoot(root);
+  const handle = {
+    focus() { if (eligible()) { tui.setFocus(tutor); tui.requestRender(); } },
+    unfocus() { if (host.getFocusedComponent?.() === tutor) focusMain(); },
+    isFocused: () => host.getFocusedComponent?.() === tutor,
+  };
+  const unbindFocus = bindTutorFocus(tui, tutor, eligible, handle.focus, focusMain);
   return {
-    handle: {
-      focus() { if (eligible()) { tui.setFocus(tutor); tui.requestRender(); } },
-      unfocus() { if (host.getFocusedComponent?.() === tutor) focusMain(); },
-      isFocused: () => host.getFocusedComponent?.() === tutor,
-    },
+    handle,
     close() {
+      unbindFocus();
       if (host.layoutRoot !== root) return;
       tui.setLayoutRoot(main);
       if (host.getFocusedComponent?.() === tutor) focusMain();

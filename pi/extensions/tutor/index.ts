@@ -6,6 +6,7 @@ import { createTutorStore, type TutorHistory } from "./history.ts";
 import { createTutorPanel, safeLine, safeText, tutorActions, tutorOverlay, type TutorAction, type TutorHandle, type TutorPhase } from "./panel.ts";
 import { answerTutor } from "./runtime.ts";
 import { splitTutor } from "./split.ts";
+import { bindTutorFocus } from "./focus.ts";
 
 const errorText = (error: unknown) => safeLine(error instanceof Error ? error.message : String(error));
 
@@ -211,12 +212,17 @@ function controller(pi: ExtensionAPI, cwd: string) {
           pi.events?.emit("ui:tutor:split", undefined);
           return;
         }
+        let unbindFocus: (() => void) | undefined;
         const interaction = ctx.ui.custom<void>((tui, theme, _kb, done) => {
           const component = makePanel(tui, theme, () => view?.close());
-          const close = () => { component.dialogs.cancel(); view = undefined; done(); };
+          const close = () => { unbindFocus?.(); component.dialogs.cancel(); view = undefined; done(); };
           const panel = { close, focusMain: close, render: () => tui.requestRender(), dialogs: component.dialogs };
           view = panel;
-          if (!tutorOverlay.visible?.(tui.terminal.columns, tui.terminal.rows)) {
+          const visible = () => Boolean(tutorOverlay.visible?.(tui.terminal.columns, tui.terminal.rows));
+          if (visible()) {
+            unbindFocus = bindTutorFocus(tui, component, visible, () => view?.handle?.focus(),
+              (target) => view?.handle?.unfocus({ target }));
+          } else {
             panel.close();
             ctx.ui.notify("Tutor requires a terminal of at least 42 columns × 12 rows", "warning");
           }
@@ -226,7 +232,8 @@ function controller(pi: ExtensionAPI, cwd: string) {
           overlayOptions: tutorOverlay,
           onHandle: (handle) => { if (view) { view.handle = handle; handle.focus(); } },
         });
-        void interaction.catch((error) => { view = undefined; if (!disposed) ctx.ui.notify(errorText(error), "error"); });
+        void interaction.catch((error) => { view = undefined; if (!disposed) ctx.ui.notify(errorText(error), "error"); })
+          .finally(() => unbindFocus?.());
       } finally {
         if (opening === request) opening = undefined;
       }
