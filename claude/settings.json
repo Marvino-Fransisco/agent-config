@@ -23,7 +23,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "sonnet",
+  "model": "opus",
   "skillOverrides": {
     "find-skills": "off",
     "synced": "off"
@@ -36,6 +36,18 @@
           {
             "type": "command",
             "command": "$HOME/.claude/hooks/block-dangerous.sh"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/marvinofransisco/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
           }
         ]
       }
@@ -52,13 +64,37 @@
   "extraKnownMarketplaces": {},
   "modelSettings": {
     "claude-sonnet-5": {
-      "effortLevel": "medium"
+      "effortLevel": "medium",
+      "autoCompactWindow": 1000000
     },
     "claude-opus-5-5": {
-      "effortLevel": "medium"
+      "effortLevel": "medium",
+      "autoCompactWindow": 1000000
     },
     "claude-sonnet-5-5": {
-      "effortLevel": "low"
+      "effortLevel": "low",
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-1": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-8": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-4-7": {
+      "autoCompactWindow": 1000000
     }
   },
   "pluginConfigs": {

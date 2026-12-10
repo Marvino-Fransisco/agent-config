@@ -116,14 +116,16 @@ export function registerContextCommand(pi: ExtensionAPI): void {
 			pi.events?.emit("ui:panel:opening", { name: "context" });
 			await ctx.ui.custom<void>((tui, theme, _keys, done) => {
 				let offset = 0;
-				let lines: string[] = [];
+				let wrapped: string[] = [];
 				let lastWidth = -1;
 				return {
 					invalidate() {},
 					render(width: number): string[] {
-						if (width !== lastWidth) { lines = contextReport(ctx, width, configuredReserve(pi, ctx)); lastWidth = width; }
+						if (width !== lastWidth) {
+							wrapped = contextReport(ctx, width, configuredReserve(pi, ctx)).flatMap((line) => line ? wrapTextWithAnsi(line, Math.max(1, width)) : [""]);
+							lastWidth = width;
+						}
 						const height = Math.max(1, tui.terminal.rows - 5);
-						const wrapped = lines.flatMap((line) => line ? wrapTextWithAnsi(line, Math.max(1, width)) : [""]);
 						offset = Math.min(offset, Math.max(0, wrapped.length - height));
 						return [...wrapped.slice(offset, offset + height), truncateToWidth(theme.fg("dim", "↑/↓ scroll · Esc close"), width)];
 					},

@@ -169,11 +169,16 @@ export async function showText(ctx: ExtensionContext, title: string, text: strin
   await ctx.ui.custom<void>((tui, _theme, _keys, done) => {
     let offset = 0;
     let maxOffset = 0;
+    let wrapWidth = -1;
+    let lines: string[] = [];
     return {
       invalidate() {},
       render(width: number) {
         const height = Math.max(1, tui.terminal.rows - 5);
-        const lines = clean.split("\n").flatMap((line) => line ? wrapTextWithAnsi(line, Math.max(1, width)) : [""]);
+        if (width !== wrapWidth) {
+          lines = clean.split("\n").flatMap((line) => line ? wrapTextWithAnsi(line, Math.max(1, width)) : [""]);
+          wrapWidth = width;
+        }
         maxOffset = Math.max(0, lines.length - height);
         offset = Math.min(offset, maxOffset);
         return [
@@ -231,6 +236,7 @@ export function createPanel(ctx: ExtensionContext, tui: TUI, theme: Theme, done:
   let focused = true;
   let frame = 0;
   let spinner: ReturnType<typeof setInterval> | undefined;
+  let outputCache: { output: string; width: number; raw: string[]; maxPan: number; wrapped: string[] | undefined } | undefined;
   let targets: Array<Line["target"]> = [];
   let separators: number[] = [];
   let contentStart = 0;
@@ -482,10 +488,15 @@ export function createPanel(ctx: ExtensionContext, tui: TUI, theme: Theme, done:
       if (detail) {
         body.push(...detailLines(width).map((text) => ({ text })));
       } else if (output) {
-        const raw = output.split("\n");
-        maxPan = Math.max(0, ...raw.map((line) => visibleWidth(line) - width));
+        const sliced = mode === "sql" && !failed;
+        if (outputCache?.output !== output || outputCache.width !== width) {
+          const raw = output.split("\n");
+          outputCache = { output, width, raw, maxPan: Math.max(0, ...raw.map((line) => visibleWidth(line) - width)), wrapped: undefined };
+        }
+        maxPan = outputCache.maxPan;
         pan = Math.min(pan, maxPan);
-        const outputLines = mode === "sql" && !failed ? raw.map((line) => sliceByColumn(line, pan, width)) : raw.flatMap((line) => line ? wrapTextWithAnsi(line, Math.max(1, width)) : [""]);
+        const { raw } = outputCache;
+        const outputLines = sliced ? raw.map((line) => sliceByColumn(line, pan, width)) : (outputCache.wrapped ??= raw.flatMap((line) => line ? wrapTextWithAnsi(line, Math.max(1, width)) : [""]));
         body.push(...outputLines.map((text) => ({ text: failed ? theme.fg("error", text) : text })));
       } else if (loading) {
         stateInBody = true;

@@ -5,6 +5,16 @@ import { autocompleteHint, autocompleteTitle, ruleText } from "../../shared/auto
 import { slashToken, type createSlashAnywhere } from "./slash-anywhere.ts";
 
 const BLUE_RAIL = "\x1b[38;2;90;175;255m│\x1b[39m ";
+const BORDER_RE = /^(?=.*─)\s*─*\s*(?:[↑↓]\s*\d+\s*more\s*─*\s*)?$/i;
+const SLASH_CHAR = /^[\w/:-]$/;
+let triggerAutocomplete: ((this: unknown) => void) | null | undefined;
+function autocompleteTrigger() {
+	if (triggerAutocomplete === undefined) {
+		const value = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(CustomEditor.prototype), "tryTriggerAutocomplete")?.value;
+		triggerAutocomplete = typeof value === "function" ? value : null;
+	}
+	return triggerAutocomplete;
+}
 
 export class PipeCursorEditor extends CustomEditor {
 	private confirmAbort: "inline" | "widget" | undefined;
@@ -63,10 +73,7 @@ export class PipeCursorEditor extends CustomEditor {
 		}
 		const wasCompleting = this.isShowingAutocomplete();
 		super.handleInput(data);
-		if (!wasCompleting && /^[\w/:-]$/.test(data) && this.currentSlashToken()?.inline) {
-			const trigger = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(CustomEditor.prototype), "tryTriggerAutocomplete")?.value;
-			if (typeof trigger === "function") trigger.call(this);
-		}
+		if (!wasCompleting && SLASH_CHAR.test(data) && this.currentSlashToken()?.inline) autocompleteTrigger()?.call(this);
 	}
 
 	handleMouse(event: TuiMouseEvent) {
@@ -102,7 +109,6 @@ export class PipeCursorEditor extends CustomEditor {
 		// "─── ↓ 3 more ───" (arrow + digits + literal "more", still dash-framed).
 		// Real content essentially never consists solely of '─'.
 		if (this.isShowingAutocomplete()) {
-			const BORDER_RE = /^(?=.*─)\s*─*\s*(?:[↑↓]\s*\d+\s*more\s*─*\s*)?$/i;
 			let borderIndex = -1;
 			for (let i = lines.length - 1; i >= 0; i--) {
 				const stripped = stripVTControlCharacters((lines[i] ?? "").replaceAll("\x1b_pi:c\x07", ""));

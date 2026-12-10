@@ -82,6 +82,7 @@ export default function (pi: ExtensionAPI) {
   let gitBaseline: string | undefined;
   let memoryError: string | undefined;
   let taskMtime: number | undefined | null = null;
+  let usageMemo: { sessions: unknown; key: string; percent: number | null } | undefined;
 
   let handoff: Handoff = "none";
   let terminateAfter = false;
@@ -109,7 +110,7 @@ export default function (pi: ExtensionAPI) {
       return cachedTask;
     }
   };
-  const render = () => rerender?.();
+  const render = () => { usageMemo = undefined; rerender?.(); };
   const notify = (m: string, t: "info" | "warning" | "error" = "info") => { if (ctxRef?.hasUI) ctxRef.ui.notify(m, t); };
   const msg = (customType: string, content: string): SessionBoundaryDraft =>
     ({ type: "custom_message", customType, content, display: true });
@@ -144,6 +145,15 @@ export default function (pi: ExtensionAPI) {
   function pct(ctx: ExtensionContext): number | null {
     const p = ctx.getContextUsage()?.percent;
     return typeof p === "number" ? p : null;
+  }
+  function framePct(ctx: ExtensionContext): number | null {
+    const sessions = ctx.sessionManager;
+    const model = ctx.model;
+    const key = `${sessions.getLeafId?.()}\0${model?.provider}\0${model?.id}\0${model?.contextWindow}`;
+    if (usageMemo && usageMemo.sessions === sessions && usageMemo.key === key) return usageMemo.percent;
+    const percent = pct(ctx);
+    usageMemo = { sessions, key, percent };
+    return percent;
   }
   function level(ctx: ExtensionContext) {
     const p = pct(ctx);
@@ -337,7 +347,7 @@ export default function (pi: ExtensionAPI) {
         handoff: handoff === "must" || handoff === "settle" || handoff === "manual",
         active: [...active.values()].map((a) => a.kind), last: lastKind,
       },
-      percent: ctxRef ? pct(ctxRef) : null,
+      percent: ctxRef ? framePct(ctxRef) : null,
       thresholds: th, baseline, pendingMessage, pendingIndicator, renderAbortPrompt,
     }), (callback) => { rerender = callback; }, (tui, theme) => {
       notes?.close();

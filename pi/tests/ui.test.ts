@@ -139,13 +139,18 @@ test("fresh session dashboard shows a blue cat and session details, then slides 
   const lines: string[] = overlay.render(100);
   assert.equal(options.nonCapturing, true);
   assert.equal(options.row, Math.floor((40 - 6 - lines.length) / 2));
-  assert.ok(lines[0]!.includes("\x1b[38;2;90;175;255m▟▙"));
-  assert.deepEqual(lines.map((line) => stripVTControlCharacters(line).trimStart()), [
-    "▟▙        ▟▙",
-    "████████████   pi coding agent vtest",
-    "█▄   ▄▄   ▄█   test-model • high",
-    "▀████████▀    /project (main)",
+  assert.ok(lines[2]!.includes("\x1b[38;2;175;228;255m▟▙"));
+  const plain = lines.map((line) => stripVTControlCharacters(line).trim());
+  assert.equal(new Set(plain.map((line) => line.length)).size, 1);
+  assert.match(plain[0]!, /^╭─+╮$/);
+  assert.match(plain.at(-1)!, /^╰─+╯$/);
+  assert.deepEqual(plain.slice(2, 6).map((line) => line.slice(1, -1).trim()), [
+    "▟▙        ▟▙   pi coding agent vtest",
+    "████████████   ─────────────────────",
+    "█▄   ▄▄   ▄█   ◆ model test-model • high",
+    "▀████████▀    ◇ path  /project (main)",
   ]);
+  assert.equal(plain.at(-2)!.slice(1, -1).trim(), "/ commands  ·  @ files  ·  alt+/ picker  ·  shift+↑↓ thinking");
   assert.deepEqual(overlay.render(24).slice(-3).map((line: string) => stripVTControlCharacters(line).trim()), [
     "pi coding agent vtest",
     "test-model • high",

@@ -35,6 +35,7 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
     if (handle) { focus(); return; }
     onOpen();
     refresh();
+    let wrapped: { text: string; width: number; lines: string[] } = { text: "", width: 0, lines: [] };
     handle = tui.showOverlay({
       invalidate() { contentWidth = 0; },
       render(width: number): string[] {
@@ -42,7 +43,10 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
         const textWidth = Math.max(1, inner - 2);
         if (textWidth !== contentWidth) refresh(textWidth);
         const height = Math.max(1, Math.min(16, tui.terminal.rows - 8));
-        const lines = text.split("\n").flatMap((line) => wrapTextWithAnsi(line, textWidth));
+        if (wrapped.text !== text || wrapped.width !== textWidth) {
+          wrapped = { text, width: textWidth, lines: text.split("\n").flatMap((line) => wrapTextWithAnsi(line, textWidth)) };
+        }
+        const lines = wrapped.lines;
         maxOffset = Math.max(0, lines.length - height);
         offset = Math.min(offset, maxOffset);
         let icon = "▣";
