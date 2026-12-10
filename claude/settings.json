@@ -23,7 +23,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "opus",
+  "model": "sonnet",
   "skillOverrides": {
     "find-skills": "off",
     "synced": "off"
@@ -59,7 +59,8 @@
     "cc-plugin-agents-md@builtin": true,
     "cc-plugin-diff@builtin": false,
     "cc-plugin-telemetry@builtin": false,
-    "typescript-lsp@claude-plugins-official": true
+    "typescript-lsp@claude-plugins-official": true,
+    "csharp-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {},
   "modelSettings": {
