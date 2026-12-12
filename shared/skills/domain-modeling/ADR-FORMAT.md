@@ -1,6 +1,6 @@
 # ADR format
 
-Follow the repository's existing ADR convention if it has one. Otherwise use `docs/adr/0001-<dash-case-title>.md`, incrementing the highest number in the destination directory. Use root `docs/adr/` for system-wide decisions and the context's `docs/adr/` for local decisions.
+Follow the owning context’s ADR conventions. Otherwise use the next `0001-<dash-case-title>.md` number in the identified decision record location.
 
 ```markdown
 # <Number>. <Decision title>

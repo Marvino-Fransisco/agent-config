@@ -35,9 +35,7 @@ Slash Anywhere ships with Main UI and was tested on Pi 1.6.0. If another inline-
 
 Start with `/skill:brainstorm <feature or change prompt>`. Pi asks clarifying questions about scope, requirements, business rules, edge cases, impact and acceptance. When the `brainstorming` tool tracks the session, `/decision` opens a top-right panel with confirmed decisions, coverage (`pending`, `discussed`, or `not relevant`), and the approved brief. The panel shows the latest brainstorm on the current Pi session branch. Approving the brief does not authorize implementation. A normal brainstorm offers to draft a spec. To continue directly to drafting after brief approval, request the full flow.
 
-Use `/skill:domain-modeling` to resolve domain terminology or record architecture decisions. Brainstorm uses it after the question rounds when the conversation changes the domain model or surfaces a substantial design decision.
-
-For one domain context, keep terms in `GLOSSARY.md` at the Git root (or Pi's working directory outside Git). For multiple contexts, use a root `GLOSSARY-MAP.md` to link to each context's glossary. The [glossary map format](skills/domain-modeling/GLOSSARY-MAP-FORMAT.md) shows the layout. Commit these files so teammates share the same definitions. Use one `##` heading per term followed by a short definition; `Aliases:` and `Boundary:` are optional. Use comma-separated aliases and keep each entry as plain prose.
+Brainstorm uses `/skill:domain-modeling` throughout the discussion to clarify terminology, business rules and processes. It records approved knowledge after brief approval. Follow the owning domain’s documentation conventions. A [glossary map](skills/domain-modeling/GLOSSARY-MAP-FORMAT.md) can link distinct contexts. Use one `##` heading per term followed by a short definition; `Aliases:` and `Boundary:` are optional. Use comma-separated aliases and keep each entry as plain prose.
 
 ```markdown
 # Domain glossary
@@ -50,10 +48,10 @@ A buyer's formal request to purchase goods or services.
 Boundary: Records a purchase commitment; it is not an invoice.
 ```
 
-Run `/glossary PO` to look up a term or alias, or `/glossary` to list names. Main and Tutor can call `domain_glossary` to retrieve only matching entries. Both lookups search root `GLOSSARY.md` only; read context-specific glossaries through the map. Lookups are case-insensitive and prefer exact names or aliases, then prefixes. Glossary content is not injected at startup and needs no database or embeddings.
+Run `/glossary PO` to look up a term or alias, or `/glossary` to list names. Main and Tutor can call `domain_glossary` to retrieve only matching entries. Both lookups search root `GLOSSARY.md` only; read other glossaries directly. Lookups are case-insensitive and prefer exact names or aliases, then prefixes. Glossary content is not injected at startup and needs no database or embeddings.
 
 ## Writing specifications
 
-Use `/skill:spec <request>` to draft or revise a spec independently. The skill uses [SPEC-TEMPLATE.md](skills/spec/SPEC-TEMPLATE.md) and follows the project’s existing spec location, defaulting to `docs/specs/<slug>.md`. A spec-only request does not change code or task state.
+Use `/skill:spec <request>` to draft or revise a spec independently. The skill uses [SPEC-TEMPLATE.md](skills/spec/SPEC-TEMPLATE.md) and follows the project’s spec conventions. Plan checks for business outcomes and edge cases before choosing a solution. For authorized implementation, [tdd](skills/tdd/SKILL.md) guides test-first changes with or without a spec. A spec-only request does not change code or task state.
 
 If you request a build, explicitly approve the written spec and proposed task breakdown together. Pi then starts implementation without another confirmation, unless there is conflicting work in progress. With task memory enabled, `/task` can track the approved steps; otherwise the checklist can stay in the conversation.

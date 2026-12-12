@@ -16,6 +16,6 @@ MacOS with M4 Apple Silicon Chip.
 
 ## Communicating
 
-- Be concise by default.
+- Be concise.
 - Adjust response length to the task's complexity.
 - When presenting three or more findings, decisions, risks, questions, options, actions, or assumptions, use short reference codes: F1 (Fact), D1 (Decision), R1 (Risk), Q1 (Question), O1 (Option), A1 (Action), and AS1 (Assumption).

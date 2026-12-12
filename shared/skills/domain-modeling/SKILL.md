@@ -1,28 +1,36 @@
 ---
 name: domain-modeling
-description: Build and sharpen a project's domain model. Use when resolving codebase terminology, writing or editing a GLOSSARY.md or GLOSSARY-MAP.md, or recording or editing an ADR.
+description: Discover, challenge and maintain domain terminology, business rules and business processes. Use for domain discussions, glossaries, context maps and architecture decision records (ADRs).
 ---
 
 # Domain Modeling
 
-Build and sharpen the project's domain model as you design. Challenge language, test boundaries with concrete scenarios, and record agreed terms and decisions when they crystallize. Looking up an existing definition alone does not require this skill.
+## Find the owner
 
-## Find the right context
+Identify which domain owns the concept or decision. Check project guidance, documentation indexes, context maps, links and nearby examples for its authoritative documents. Follow local naming, structure and formats, including combined documents. Read only relevant sections. Neither the Git root nor the working directory establishes ownership.
 
-Use the Git root, or the working directory outside Git. Resolve format links relative to this skill's folder and project files relative to the project root.
+Use shared documentation for genuinely shared knowledge. Keep distinct meanings in their own contexts. If ownership or placement remains unclear, propose a location and ask before writing there; continue modeling in the meantime.
 
-- **Single context:** Keep `GLOSSARY.md` and `docs/adr/` at the project root. Use [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
-- **Multiple contexts:** Use root `GLOSSARY-MAP.md` to find each context's glossary and `docs/adr/`. Keep system-wide ADRs in root `docs/adr/`. Use [GLOSSARY-MAP-FORMAT.md](./GLOSSARY-MAP-FORMAT.md). Read the mapped glossary directly.
+## Challenge the model
 
-Do not create a map just because the code has several folders. Use one when the user confirms distinct modeling contexts with their own vocabulary or rules. Do not move or delete an existing root glossary as part of creating a map unless the user approves that change. Create files and directories only when there is agreed content to put in them.
+Revisit the relevant sources as new terms, rules and processes emerge. Use canonical language. Test ambiguous meanings, lifecycle transitions and exceptions with concrete examples: does cancellation end the whole order or just one line?
 
-## Model the domain
+Distinguish documented policy, observed behavior and proposed changes. Check current behavior against available evidence such as code or tests. Surface contradictions and their consequences for resolution in the ongoing discussion; never treat implementation alone as policy.
 
-1. **Challenge conflicts.** If an existing glossary defines cancellation as ending an entire order but the user describes canceling one line, show the discrepancy and ask which meaning applies in this context.
-2. **Sharpen vague terms.** Propose a canonical term for overloaded language. For example, ask whether “account” means a customer relationship or a user identity rather than treating them as synonyms.
-3. **Test boundaries with scenarios.** Use concrete cases involving relationships, lifecycles, and exceptions. Cross-check claims about current behavior against relevant code or tests. Surface contradictions and distinguish current behavior from the proposed model.
-4. **Record terms as they settle.** Once the user approves the exact wording and destination, update the glossary or map immediately; do not batch agreed entries until the end. Keep glossary entries about domain meaning, not implementation details, specifications, or working notes.
+## Maintain approved knowledge
+
+Track proposed changes during discussion. Record durable knowledge once approved under the current workflow. An approved brief covers the knowledge it settles; do not request separate wording or file approvals for clear destinations. Keep unresolved proposals out of authoritative documents.
+
+Update the owning section or create the missing document when there is approved content. Use these defaults only where no format exists:
+
+- **Glossary:** canonical meaning, aliases and boundaries. See [GLOSSARY-FORMAT.md](./GLOSSARY-FORMAT.md).
+- **Business rules:** when a rule applies, what it requires or forbids, and exceptions.
+- **Business processes:** trigger, actors, key steps and decisions, exceptions and observable outcomes. Link to governing rules rather than repeating them.
+
+Replace superseded rules in place and reconcile affected definitions, processes and links. If history must remain, mark obsolete guidance as superseded and link to its replacement. Keep future policy distinct from current policy until it takes effect.
+
+Use a [glossary map](./GLOSSARY-MAP-FORMAT.md) only for confirmed distinct contexts, not merely separate folders. Do not move or delete an existing glossary without approval.
 
 ## Offer ADRs sparingly
 
-Offer an ADR only when the decision is hard to reverse, surprising without context, **and** the result of a real trade-off. If any of the three is missing, skip it. Use [ADR-FORMAT.md](./ADR-FORMAT.md) and get the user's approval before writing it. Put the ADR in the context that owns the decision, or at the project root if the trade-off affects multiple contexts.
+Offer an [ADR](./ADR-FORMAT.md) only for a hard-to-reverse architectural trade-off that would be surprising without context. Obtain explicit approval before writing it.
