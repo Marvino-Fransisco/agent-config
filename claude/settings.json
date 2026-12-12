@@ -23,7 +23,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "sonnet",
+  "model": "opus",
   "skillOverrides": {
     "find-skills": "off",
     "synced": "off"
