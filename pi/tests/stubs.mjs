@@ -6,6 +6,7 @@ export const StringEnum = (values) => Type.Union(values.map((v) => Type.Literal(
 export const estimateTokens = (message) => Math.ceil(JSON.stringify(message.content ?? message.summary ?? "").length / 4);
 export const getCurrentSystemMessage = (messages) => messages.findLast((message) => message.role === "system");
 export const DEFAULT_COMPACTION_SETTINGS = { enabled: true, reserveTokens: 16384, keepRecentTokens: 20000 };
+export const getAgentDir = () => `${process.env.HOME}/.pi/agent`;
 export const getMarkdownTheme = () => Object.fromEntries(
   "heading link linkUrl code codeBlock codeBlockBorder quote quoteBorder hr listBullet bold italic underline strikethrough"
     .split(" ").map((name) => [name, (text) => text]),

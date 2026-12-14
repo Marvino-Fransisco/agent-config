@@ -58,7 +58,7 @@ function controller(pi: ExtensionAPI, cwd: string) {
     try {
       return await answerTutor({
         ctx, root, history: current, snapshot, question, handoff,
-        signal: AbortSignal.any([operation.signal, AbortSignal.timeout(180_000)]),
+        signal: operation.signal,
         onExplore: () => { if (!disposed && !handoff) { phase = "exploring"; render(); } },
         onDelta: (delta) => {
           if (disposed || handoff) return;
@@ -189,7 +189,7 @@ function controller(pi: ExtensionAPI, cwd: string) {
         const { root } = project;
         store ??= createTutorStore(root);
         const makePanel = (tui: TUI, theme: Theme, close: () => void, split = false) => createTutorPanel(tui, theme, {
-          root, handle: () => view?.handle, close, split,
+          root, commands: pi.getCommands(), handle: () => view?.handle, close, split,
           ask: (question) => ask(ctx, snapshot, question),
           cancel: () => run?.abort(new Error("Tutor response stopped")),
           action: (action) => { void manage(ctx, snapshot, action); },

@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import { getMarkdownTheme, type Theme } from "@earendil-works/pi-coding-agent";
-import { CURSOR_MARKER, Editor, HStack, Markdown, ScrollView, VStack, matchesKey, truncateToWidth, type Focusable, type Component, type OverlayHandle, type OverlayOptions, type TUI } from "@earendil-works/pi-tui";
+import { type SlashCommand, CURSOR_MARKER, Editor, HStack, Markdown, ScrollView, VStack, matchesKey, truncateToWidth, type Focusable, type Component, type OverlayHandle, type OverlayOptions, type TUI } from "@earendil-works/pi-tui";
 import type { TutorHistory } from "./history.ts";
 import { autocompleteHint, autocompleteTitle, ruleText } from "../shared/autocomplete-widget.ts";
 import { hideCaret } from "../shared/caret.ts";
@@ -40,6 +40,7 @@ class TutorEditor extends Editor {
 
 export function createTutorPanel(tui: TUI, theme: Theme, callbacks: {
   root: string;
+  commands?: SlashCommand[];
   handle: () => TutorHandle | undefined;
   split?: boolean;
   close: () => void;
@@ -56,11 +57,16 @@ export function createTutorPanel(tui: TUI, theme: Theme, callbacks: {
   const input = new TutorEditor(tui, { borderColor: (text) => frame(text), selectList: getListTheme(theme) });
   input.setAutocompleteMaxVisible(3);
   input.onChange = () => { searchError = ""; };
-  input.setAutocompleteProvider(tutorAutocomplete(callbacks.root, [
+  const localCommands = [
     ...tutorActions.map(([, name, label]) => ({ name, description: label.split(" · ")[1] })),
     { name: "actions", description: "Open action menu" },
     { name: "teach", description: "Use the Teach skill in chat" },
-  ], (error) => { searchError = `File search failed: ${error instanceof Error ? error.message : String(error)}`; }));
+    { name: "skill:teach", description: "Use the Teach skill in chat" },
+  ];
+  const references = (callbacks.commands ?? [])
+    .filter(({ name }) => !localCommands.some((command) => command.name === name))
+    .map(({ name, description }) => ({ name, description: `Reference only · ${description ?? name}` }));
+  input.setAutocompleteProvider(tutorAutocomplete(callbacks.root, [...localCommands, ...references], (error) => { searchError = `File search failed: ${error instanceof Error ? error.message : String(error)}`; }));
   let scroll = 0;
   let page = 1;
   let hit = { dock: 0, input: 0, inputOffset: 0, inputRows: 0, dialog: 0, dialogRows: 0, widgetOffset: 0 };
@@ -126,7 +132,7 @@ export function createTutorPanel(tui: TUI, theme: Theme, callbacks: {
     let shown = 0;
     if (content.length) {
       const { line, col } = input.getCursor();
-      const commands = line === 0 && /^\/[a-z-]*$/i.test(input.getLines()[0]?.slice(0, col) ?? "");
+      const commands = line === 0 && /^\/\S*$/.test(input.getLines()[0]?.slice(0, col) ?? "");
       const visible = content.slice(offset, offset + capacity);
       shown = visible.length;
       widget.push(rule(width, "├", "┤", dialog?.title ?? autocompleteTitle("Tutor", commands)),
@@ -223,7 +229,7 @@ export function createTutorPanel(tui: TUI, theme: Theme, callbacks: {
   input.onSubmit = (question) => {
     const action = tutorActions.find(([, name]) => question === `/${name}`);
     if (question === "/actions" || action) callbacks.action(action?.[1] ?? "menu");
-    else if (question && (question.toLowerCase() === "/teach" || !/^\/[a-z-]*$/i.test(question))) {
+    else if (question && (!/^\/\S+$/.test(question) || /^\/(?:skill:)?teach$/i.test(question) || references.some(({ name }) => question === `/${name}`))) {
       if (!callbacks.ask(question)) { input.setText(question); return; }
       scroll = 0;
       scrollView?.scrollToEnd();

@@ -16,7 +16,7 @@ function within(root: string, path: string): boolean {
   return part !== ".." && !part.startsWith(`..${sep}`) && !isAbsolute(part) && !part.split(sep).includes(".git");
 }
 
-async function localPath(root: string, path: string): Promise<string> {
+export async function localPath(root: string, path: string): Promise<string> {
   const requested = resolve(root, path);
   if (!within(root, requested)) throw new Error("Path is outside the Tutor workspace or in .git or private prompt/Tutor history");
   const actual = await realpath(requested);
@@ -69,14 +69,13 @@ export async function inspectPath(root: string, path: string, start = 1, count =
     (result.truncated ? "\n[Only the first 512 KiB of the file were read]" : "");
 }
 
-async function scanWorkspace(root: string, needle: string, path: string, signal: AbortSignal | undefined, mode: "content" | "paths" | "completion") {
-  const limit = mode === "completion" ? 20 : 60;
+async function scanWorkspace(root: string, needle: string, path: string, signal: AbortSignal | undefined, mode: "content" | "paths") {
   const matches: string[] = [];
   const deadline = Date.now() + 3500;
   let entries = 0;
   let bytes = 0;
   let excluded = false;
-  const limited = () => matches.length >= limit || entries >= 10_000 || bytes >= 32 * 1024 * 1024 || Date.now() >= deadline;
+  const limited = () => matches.length >= 60 || entries >= 10_000 || bytes >= 32 * 1024 * 1024 || Date.now() >= deadline;
   const skipDirs = new Set(["node_modules", "vendor", "dist", "build", "coverage"]);
 
   async function visit(candidate: string): Promise<void> {
@@ -94,10 +93,7 @@ async function scanWorkspace(root: string, needle: string, path: string, signal:
         if (entry.name.startsWith(".") || entry.isSymbolicLink() || (entry.isDirectory() && skipDirs.has(entry.name))) continue;
         const child = join(target, entry.name);
         if (!within(root, child)) continue;
-        if (mode === "completion" && entry.isFile()) {
-          const file = relative(root, child);
-          if (!/[\x00-\x1f\x7f-\x9f]/.test(file) && file.toLowerCase().includes(needle)) matches.push(file);
-        } else if (entry.isFile() || entry.isDirectory()) await visit(child);
+        if (entry.isFile() || entry.isDirectory()) await visit(child);
       }
       return;
     }
@@ -122,11 +118,6 @@ export async function searchFiles(root: string, query: string, path = ".", signa
   const { matches, partial } = await scanWorkspace(root, query.toLowerCase(), path, signal, namesOnly ? "paths" : "content");
   return (matches.join("\n") || "No matches in the scanned files.").slice(0, maxOutput) +
     (partial ? "\n[Partial search; narrow the path or inspect large files directly.]" : "");
-}
-
-export async function completeWorkspaceFiles(root: string, query: string, signal: AbortSignal): Promise<string[]> {
-  const { matches } = await scanWorkspace(root, query.toLowerCase(), ".", signal, "completion");
-  return matches;
 }
 
 export function tutorTools(root: string): AgentTool[] {

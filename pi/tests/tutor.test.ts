@@ -98,10 +98,15 @@ test("workspace tools cite line numbers and refuse paths escaping the workspace"
   await assert.rejects(inspectPath(root, savedPath), /Tutor history/);
   await assert.rejects(inspectPath(root, "alias.json"), /Tutor history/);
   await writeFile(join(root, "src", "withdrawal policy.md"), "reference only");
+  await writeFile(join(root, ".ignore"), "ignored.ts\n");
+  await writeFile(join(root, "ignored.ts"), "");
   const provider = tutorAutocomplete(root, [], assert.fail);
   const options = { signal: new AbortController().signal };
   const files = await provider.getSuggestions(["@"], 0, 1, options);
-  assert.deepEqual(files?.items.map(({ description }) => description).sort(), ["src/policy.ts", "src/withdrawal policy.md"]);
+  assert.deepEqual(files?.items.map(({ description }) => description).sort(), ["src", "src/policy.ts", "src/withdrawal policy.md"]);
+  for (const token of ["@../outside", "@escape/outside", "@.pi/tutor-history/", "@alias.json"]) {
+    assert.equal(await provider.getSuggestions([token], 0, token.length, options), null);
+  }
   const line = 'check @"withdrawal next';
   const column = line.indexOf(" next");
   const suggestions = await provider.getSuggestions([line], 0, column, options);
@@ -277,6 +282,9 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
   const main = { render: () => [], invalidate() {} };
   const frames: string[] = [];
   const requests: any[] = [];
+  const deadline = new AbortController();
+  const timeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, "timeout", (ms: number) => ms === 180_000 ? deadline.signal : timeout(ms));
   let mainDraft = "Existing Main draft";
   let editorWrites = 0;
   let overlayClosed = false;
@@ -302,6 +310,7 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
           if (content[0].type === "text") {
             yield { type: "start", partial: reply };
             yield { type: "text_delta", contentIndex: 0, delta: content[0].text, partial: reply };
+            if (requests.length === 2) deadline.abort(new Error("Three minutes elapsed during streaming"));
           }
         }, result: async () => reply };
       },
@@ -331,6 +340,7 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
   };
   extension({
     registerCommand() {},
+    getCommands: () => [{ name: "skill:teach", source: "skill" }, { name: "demo-command", source: "extension" }],
     registerShortcut(_key: string, options: { handler: typeof shortcut }) { shortcut = options.handler; },
     on(_name: string, callback: typeof shutdown) { shutdown = callback; },
     events: { on(name: string, callback: typeof panelOpening) {
@@ -416,6 +426,15 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
   await until(() => focused);
   for (const letter of "/te") panel.handleInput(letter);
   await until(() => panel.render(60).some((line: string) => line.includes("Use the Teach skill in chat")));
+  panel.handleInput("\x1b");
+  panel.handleInput("\x15");
+  for (const letter of "/demo-") panel.handleInput(letter);
+  await until(() => panel.render(60).join("\n").includes("demo-command"));
+  panel.handleInput("\x1b");
+  panel.handleInput("\x15");
+  for (const letter of "/skill:te") panel.handleInput(letter);
+  await until(() => panel.render(60).join("\n").includes("skill:teach"));
+  assert.match(panel.render(60).join("\n"), /Use the Teach skill in chat/);
   panel.handleInput("\t");
   for (const letter of "spaced repetition") panel.handleInput(letter);
   panel.handleInput("\r");
