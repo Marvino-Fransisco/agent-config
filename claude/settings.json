@@ -19,7 +19,8 @@
       "Bash(rm -f -r*)",
       "Bash(rm * -rf*)",
       "Bash(rm * -fr*)",
-      "Bash(sudo rm*)"
+      "Bash(sudo rm*)",
+      "Agent"
     ],
     "defaultMode": "auto"
   },
@@ -70,7 +71,7 @@
     },
     "claude-opus-5-5": {
       "effortLevel": "medium",
-      "autoCompactWindow": 600000
+      "autoCompactWindow": 500000
     },
     "claude-sonnet-5-5": {
       "effortLevel": "low",

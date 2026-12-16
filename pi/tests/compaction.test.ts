@@ -71,6 +71,19 @@ test("identical handoffs without new work do not compact repeatedly", () => {
   assert.doesNotThrow(() => compactionDraft(pi as never, ctx as never, "summary", {}));
 });
 
+test("project memory supplies context without a resume instruction", () => {
+  const state = { task: null, project: S.emptyProject(), root: "/repo" };
+  const idle = renderBudgetedHandoff(state, 320, ["Project conventions"]);
+  assert.match(idle, /Project conventions/);
+  assert.doesNotMatch(idle, /Handoff|Resume checks|Next:|Wait for|do Next/);
+  const task = S.startTask({ version: 1, task: null }, { title: "T", goal: "Finish" }, "now");
+  const active = renderBudgetedHandoff({ ...state, task }, 320);
+  assert.doesNotMatch(active, /Next:|Wait for/);
+  assert.match(active, /latest user request takes priority/i);
+  const checkpoint = S.checkpoint(task, { next: "Verify output" }, "now", {});
+  assert.match(renderBudgetedHandoff({ ...state, checkpoint }, 320), /Next: Verify output/);
+});
+
 test("bounded handoffs preserve required content and leave full disk state untouched", () => {
   const file = { version: 1 as const, task: null as any };
   const project = S.emptyProject();
