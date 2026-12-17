@@ -8,29 +8,28 @@ const RESET = "\x1b[0m";
 export function installTopbar(ctx: ExtensionContext, getFooterData: () => ReadonlyFooterDataProvider | undefined): void {
 	ctx.ui.setWidget(
 		"topbar",
-		(_tui, _theme) => {
-			const unsub = getFooterData()?.onBranchChange(() => _tui.requestRender());
+		(tui) => {
+			const unsub = getFooterData()?.onBranchChange(() => tui.requestRender());
+			const home = process.env.HOME || process.env.USERPROFILE;
+			let cached: { key: string; lines: string[] } | undefined;
 			return {
 				dispose: unsub,
-				invalidate() {},
+				invalidate() { cached = undefined; },
 				render(width: number): string[] {
-					const home = process.env.HOME || process.env.USERPROFILE;
-					let pwd = ctx.sessionManager.getCwd();
-					if (home && pwd.startsWith(home)) pwd = `~${pwd.slice(home.length)}`;
+					const cwd = ctx.sessionManager.getCwd();
 					const branch = getFooterData()?.getGitBranch();
+					const id = ctx.model?.id || "no-model";
+					const level = ctx.model?.reasoning ? ctx.thinkingLevel || "off" : "";
+					const key = `${width}\0${cwd}\0${branch}\0${id}\0${level}`;
+					if (cached?.key === key) return cached.lines;
+					let pwd = home && cwd.startsWith(home) ? `~${cwd.slice(home.length)}` : cwd;
 					if (branch) pwd = `${pwd} (${branch})`;
-					let model = ctx.model?.id || "no-model";
-					if (ctx.model?.reasoning) {
-						const level = ctx.thinkingLevel || "off";
-						model += level === "off" ? " • thinking off" : ` • ${level}`;
-					}
+					const model = level ? `${id} • ${level === "off" ? "thinking off" : level}` : id;
 					const right = truncateToWidth(BLUE + model + RESET, Math.max(0, width - 1), BLUE + "..." + RESET);
 					const pwdLine = truncateToWidth(WHITE + pwd + RESET, Math.max(0, width - visibleWidth(right) - 1), WHITE + "..." + RESET);
-					const line = pwdLine + " ".repeat(Math.max(0, width - visibleWidth(pwdLine) - visibleWidth(right))) + right;
-
-					// Extension statuses (caveman level, pi-lens/LSP) intentionally dropped —
-					// not shown anywhere in the UI per user request.
-					return [line];
+					const lines = [pwdLine + " ".repeat(Math.max(0, width - visibleWidth(pwdLine) - visibleWidth(right))) + right];
+					cached = { key, lines };
+					return lines;
 				},
 			};
 		},

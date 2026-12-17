@@ -126,8 +126,7 @@ test("only Enter confirms abort; dismissing or typing keeps the run and draft in
   assert.deepEqual(editor.render(80), []);
 });
 
-test("fresh session dashboard shows a blue cat and session details, then slides away on the first message", (t) => {
-  t.mock.timers.enable({ apis: ["setInterval"] });
+test("fresh session dashboard shows a blue cat and session details, then disappears instantly on the first message", () => {
   const handlers = new Map<string, (event: unknown, ctx: unknown) => void>();
   let header: any;
   let overlay: any;
@@ -175,12 +174,8 @@ test("fresh session dashboard shows a blue cat and session details, then slides 
   ]);
   overlay.render(100);
 
-  const start = options.row;
+  assert.equal(overlay.render(100), overlay.render(100));
   handlers.get("input")!({ text: "hi" }, ctx);
-  t.mock.timers.tick(150);
-  overlay.render(100);
-  assert.ok(options.row < start);
-  t.mock.timers.tick(300);
   assert.equal(overlay, undefined);
 
   handlers.get("session_start")!({ reason: "new" }, ctx);

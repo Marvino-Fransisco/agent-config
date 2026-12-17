@@ -85,6 +85,17 @@ function configuredReserve(pi: ExtensionAPI, ctx: ExtensionContext): number | nu
 	return settings?.modelOverrides?.[modelKey]?.reserveTokens ?? settings?.reserveTokens ?? DEFAULT_COMPACTION_SETTINGS.reserveTokens;
 }
 
+function cachedReport(pi: ExtensionAPI, ctx: ExtensionContext) {
+	let memo: { key: string; text: string } | undefined;
+	return (width: number): string => {
+		const reserve = configuredReserve(pi, ctx);
+		const usage = ctx.getContextUsage();
+		const key = `${width}\0${reserve}\0${ctx.sessionManager.getLeafId?.()}\0${usage?.tokens}\0${usage?.contextWindow}\0${ctx.model?.provider}/${ctx.model?.id}`;
+		if (memo?.key !== key) memo = { key, text: contextReport(ctx, width, reserve).join("\n") };
+		return memo.text;
+	};
+}
+
 export function registerContextCommand(pi: ExtensionAPI): void {
 	let panel: ReturnType<typeof createNotes> | undefined;
 	pi.events?.on("ui:panel:opening", (data) => { if ((data as { name: string }).name !== "context") panel?.close(); });
@@ -94,7 +105,7 @@ export function registerContextCommand(pi: ExtensionAPI): void {
 		if (ctx.mode !== "tui") return;
 		ctx.ui.setWidget("context-overlay", (tui, theme) => {
 			panel?.close();
-			panel = createNotes(tui, theme, (width) => contextReport(ctx, width, configuredReserve(pi, ctx)).join("\n"), (message) => ctx.ui.notify(message, "error"), "context", () => pi.events?.emit("ui:panel:opening", { name: "context" }));
+			panel = createNotes(tui, theme, cachedReport(pi, ctx), (message) => ctx.ui.notify(message, "error"), "context", () => pi.events?.emit("ui:panel:opening", { name: "context" }));
 			return { invalidate() {}, render: () => [] };
 		});
 	});

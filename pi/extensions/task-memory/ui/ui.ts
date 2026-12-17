@@ -7,13 +7,16 @@ import { statusLine } from "../state/state.ts";
 
 const BLUE = "\x1b[38;2;90;175;255m";
 const RESET = "\x1b[39m";
+const TICK_MS = 240;
 const STARS = ["·", "∙", "⋅", "∗", "✢", "✣", "✤", "✥", "✳", "✺", "❄", "✺", "✳", "✥", "✤", "✣", "✢", "∗", "⋅", "∙"];
 
 function animatePhase(text: string, frame: number): string {
-  return [...text].map((char, index) => {
-    const wave = (Math.sin(frame * 0.12 - index * 0.45) + 1) / 2;
-    return `\x1b[38;2;${Math.round(45 + wave * 80)};${Math.round(125 + wave * 75)};255m${char}`;
-  }).join("") + "\x1b[39m";
+  let out = "";
+  for (let index = 0; index < text.length; index++) {
+    const wave = (Math.sin(frame * 0.24 - index * 0.45) + 1) / 2;
+    out += `\x1b[38;2;${Math.round(45 + wave * 80)};${Math.round(125 + wave * 75)};255m${text[index]}`;
+  }
+  return `${out}\x1b[39m`;
 }
 
 export function installWidget(
@@ -29,7 +32,7 @@ export function installWidget(
       const { phase } = getState();
       const active = phase.running || phase.compacting || phase.resuming;
       if (active && !timer) {
-        timer = setInterval(() => { frame++; tui.requestRender(); }, 120);
+        timer = setInterval(() => { frame++; tui.requestRender(); }, TICK_MS);
         timer.unref();
       }
       if (!active && timer) { clearInterval(timer); timer = undefined; }
@@ -50,7 +53,7 @@ export function installWidget(
         });
 
         const active = input.running || input.compacting || input.resuming;
-        const icon = `${BLUE}${active ? STARS[Math.floor(frame / 3) % STARS.length] : PHASE_ICON[phase]}${RESET}`;
+        const icon = `${BLUE}${active ? STARS[frame % STARS.length] : PHASE_ICON[phase]}${RESET}`;
         const label = phase === "idle" ? theme.fg("dim", phase) : animatePhase(phase, frame);
         const head = `${icon} ${label}`;
         const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}`;

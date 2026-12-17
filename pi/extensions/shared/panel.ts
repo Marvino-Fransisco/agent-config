@@ -68,8 +68,13 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
     onOpen();
     refresh();
     let wrapped: { text: string; width: number; lines: string[] } = { text: "", width: 0, lines: [] };
+    let frame: { key: string; source: string[]; lines: string[] } | undefined;
+    let icon = "▣";
+    if (title === "context") icon = "☷";
+    else if (title === "task") icon = "☑";
+    const border = (value: string) => `\x1b[38;2;90;175;255m${value}\x1b[39m`;
     handle = tui.showOverlay({
-      invalidate() { contentWidth = 0; },
+      invalidate() { contentWidth = 0; frame = undefined; },
       render(width: number): string[] {
         const inner = Math.max(1, width - 2);
         const textWidth = Math.max(1, inner - 2);
@@ -81,22 +86,22 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
         const lines = wrapped.lines;
         maxOffset = Math.max(0, lines.length - height);
         offset = Math.min(offset, maxOffset);
-        let icon = "▣";
-        if (title === "context") icon = "☷";
-        else if (title === "task") icon = "☑";
-        const border = (value: string) => `\x1b[38;2;90;175;255m${value}\x1b[39m`;
+        const focused = handle?.isFocused() ?? false;
+        const key = `${width}\0${height}\0${offset}\0${focused}`;
+        if (frame?.key === key && frame.source === lines) return frame.lines;
         const heading = truncateToWidth(border(`\x1b[1m ${icon} [${title}] \x1b[22m`), inner);
         const row = (value: string) => border("┃") + " " + truncateToWidth(value, textWidth, "…", true) + " " + border("┃");
-        return [
+        frame = { key, source: lines, lines: [
           border("┏") + heading + border(`${"━".repeat(Math.max(0, inner - visibleWidth(heading)))}┓`),
           row(""),
           border(`┣${"━".repeat(inner)}┫`),
           ...lines.slice(offset, offset + height).map(row),
           border(`┣${"━".repeat(inner)}┫`),
           ...(maxOffset ? [row(border(`↕ ${offset + 1}–${Math.min(lines.length, offset + height)} / ${lines.length}`))] : []),
-          row(theme.fg("dim", handle?.isFocused() ? "↑↓ scroll · PgUp/PgDn · Esc close" : `/${title} to close`)),
+          row(theme.fg("dim", focused ? "↑↓ scroll · PgUp/PgDn · Esc close" : `/${title} to close`)),
           border(`┗${"━".repeat(inner)}┛`),
-        ];
+        ] };
+        return frame.lines;
       },
       handleMouse(event) {
         if ((event.type === "press" || event.type === "click") && event.button === "left") {
