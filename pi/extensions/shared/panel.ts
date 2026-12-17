@@ -1,6 +1,35 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi, type OverlayHandle, type TUI } from "@earendil-works/pi-tui";
 
+type RawMouse = { button: number; x: number; y: number; release?: boolean };
+const panelHandles = Symbol.for("agent-config/panel-outside-click");
+type ClickHost = TUI & { handleMouseEvent?(raw: RawMouse): void; [panelHandles]?: Set<OverlayHandle> };
+
+export function releaseFocusOnOutsideClick(tui: TUI, handle: OverlayHandle) {
+  const host = tui as ClickHost;
+  if (typeof host.handleMouseEvent !== "function") return () => {};
+  let handles = host[panelHandles];
+  if (!handles) {
+    const registered = new Set<OverlayHandle>();
+    handles = registered;
+    host[panelHandles] = registered;
+    const original = host.handleMouseEvent;
+    host.handleMouseEvent = function (raw: RawMouse) {
+      const press = !raw.release && (raw.button & (32 | 64)) === 0 && (raw.button & 3) === 0;
+      if (press) {
+        for (const panel of registered) {
+          const bounds = panel.getBounds();
+          const inside = bounds && raw.x >= bounds.col && raw.x < bounds.col + bounds.width && raw.y >= bounds.row && raw.y < bounds.row + bounds.height;
+          if (!inside && panel.isFocused()) panel.unfocus();
+        }
+      }
+      return original.call(this, raw);
+    };
+  }
+  handles.add(handle);
+  return () => { handles.delete(handle); };
+}
+
 export function createNotes(tui: TUI, theme: Theme, readText: (width: number) => string, reportError: (message: string) => void, title = "task", onOpen: () => void = () => {}) {
   let handle: OverlayHandle | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -9,6 +38,7 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
   let offset = 0;
   let maxOffset = 0;
   let contentWidth = 0;
+  let releaseOutside: (() => void) | undefined;
 
   function refresh(width = Math.max(1, Math.floor(tui.terminal.columns * 0.65) - 4)): void {
     try {
@@ -26,6 +56,8 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
   function close(): void {
     if (timer) clearInterval(timer);
     timer = undefined;
+    releaseOutside?.();
+    releaseOutside = undefined;
     handle?.hide();
     handle = undefined;
     offset = 0;
@@ -88,6 +120,7 @@ export function createNotes(tui: TUI, theme: Theme, readText: (width: number) =>
       anchor: "top-right", width: "65%", minWidth: 36, margin: { top: 1, right: 1 },
       visible: (width, height) => width >= 80 && height >= 12, nonCapturing: true,
     });
+    releaseOutside = releaseFocusOnOutsideClick(tui, handle);
     focus();
     timer = setInterval(() => refresh(contentWidth), 1000);
     timer.unref();

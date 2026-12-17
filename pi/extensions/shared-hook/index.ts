@@ -14,6 +14,8 @@ export default function (pi: ExtensionAPI) {
     let payload: string;
     if (name === "bash") {
       payload = JSON.stringify({ tool_name: "Bash", tool_input: { command: event.input.command } });
+    } else if (name === "job" && (event.input as { action?: unknown }).action === "start") {
+      payload = JSON.stringify({ tool_name: "Bash", tool_input: { command: (event.input as { command?: unknown }).command } });
     } else if (name === "read" || name === "edit" || name === "write") {
       payload = JSON.stringify({ tool_name: fileTools[name], tool_input: { file_path: event.input.path } });
     } else {

@@ -3,6 +3,7 @@ import { Input, matchesKey, sliceByColumn, truncateToWidth, visibleWidth, wrapTe
 import { debugRetrieval, deleteMemory, getMemory, listMemories, listTrash, memoryHistory, memoryStats, purgeMemory, queryMemory, reindexMemories, searchMemories, TRASH_DAYS, undeleteMemory, type MemoryRow, type MemoryStats, type Scope } from "../src/store.ts";
 
 import { resolveProject, type ProjectIdentity } from "../../shared/project.ts";
+import { releaseFocusOnOutsideClick } from "../../shared/panel.ts";
 
 const rgb = (r: number, g: number, b: number) => (text: string) => `\x1b[38;2;${r};${g};${b}m${text}\x1b[39m`;
 const BRIGHT = rgb(150, 210, 255);
@@ -664,10 +665,13 @@ export async function searchPanel(ctx: ExtensionContext): Promise<void> {
 
 export function createMemoryOverlay(ctx: ExtensionContext, tui: TUI, theme: Theme, onOpen: () => void = () => {}) {
   let handle: OverlayHandle | undefined;
+  let releaseOutside: (() => void) | undefined;
   let panel: ReturnType<typeof createPanel> | undefined;
   function close() {
     panel?.dispose();
     panel = undefined;
+    releaseOutside?.();
+    releaseOutside = undefined;
     handle?.hide();
     handle = undefined;
   }
@@ -710,6 +714,7 @@ export function createMemoryOverlay(ctx: ExtensionContext, tui: TUI, theme: Them
         ];
       },
     } as Component & Focusable, { anchor: "top-right", width: "65%", minWidth: 36, margin: { top: 1, right: 1 }, visible: (width, height) => width >= 80 && height >= 12, nonCapturing: true });
+    releaseOutside = releaseFocusOnOutsideClick(tui, handle);
     handle.focus();
     tui.requestRender();
   }

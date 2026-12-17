@@ -50,6 +50,7 @@ Start `pi` from the workspace you want to use, or run `/reload` in an existing P
 | `/tutor` | Tutor opens. In fullscreen at 76 columns or wider (and at least 12 rows), it appears beside Main. Otherwise it uses an overlay if there is enough space. |
 | `/prompt` | The last sent Main prompt opens, or Pi reports that none is saved for this workspace yet. |
 | `/skill:brainstorm`, `/skill:debugging`, `/skill:domain-modeling`, `/skill:spec`, and `/skill:teach` autocomplete | All five shared skills are listed. You do not need to run them to verify discovery. |
+| `/jobs` | Opens the background jobs panel on the right; on a new session it shows that no jobs have started. |
 | `/decision` | Opens the brainstorming panel; on a new session it shows that no brainstorm has started. |
 | `/glossary` | Lists terms from the project's `GLOSSARY.md`, or reports that no glossary exists. See the [format and lookup guide](../README.md#brainstorming-and-project-glossary). |
 

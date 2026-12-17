@@ -5,7 +5,7 @@ case "$agent_dir" in
   *) agent_dir=$PWD/$agent_dir ;;
 esac
 
-extension_names='shared ui task-memory prompt tutor undo-send brainstorming thinking-shortcuts shared-hook'
+extension_names='shared ui task-memory prompt tutor undo-send brainstorming thinking-shortcuts shared-hook jobs'
 skill_sources() {
   for src in "$repo/skills/"*; do
     [ -f "$src/SKILL.md" ] || continue

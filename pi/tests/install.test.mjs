@@ -26,7 +26,7 @@ test("install and uninstall are repeatable and only create or remove configurati
   symlinkSync(join(root, "skills/teach"), join(agent, "skills/teach"));
   succeeds("install");
   succeeds("install");
-  assert.deepEqual(readdirSync(join(agent, "extensions")).sort(), ["brainstorming", "prompt", "shared", "shared-hook", "task-memory", "thinking-shortcuts", "tutor", "ui", "undo-send"]);
+  assert.deepEqual(readdirSync(join(agent, "extensions")).sort(), ["brainstorming", "jobs", "prompt", "shared", "shared-hook", "task-memory", "thinking-shortcuts", "tutor", "ui", "undo-send"]);
   assert.deepEqual(readdirSync(join(agent, "skills")).sort(), ["brainstorm", "debugging", "domain-modeling", "spec", "tdd", "teach"]);
   for (const name of readdirSync(join(agent, "skills"))) {
     assert.equal(realpathSync(join(agent, "skills", name)), join(root, "../shared/skills", name));

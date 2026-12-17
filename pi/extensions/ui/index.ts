@@ -6,7 +6,7 @@ import { installTopbar } from "./widget/topbar.ts";
 import { registerContextCommand } from "./context.ts";
 import { registerDashboard } from "./dashboard.ts";
 import { registerUsageCommand } from "./usage.ts";
-import { installImagePreview } from "./image-preview.ts";
+import { installImageFrame, installImagePreview } from "./image-preview.ts";
 
 export default function (pi: ExtensionAPI) {
 	registerContextCommand(pi);
@@ -14,6 +14,7 @@ export default function (pi: ExtensionAPI) {
 	let getFooterData: ReturnType<typeof installContextFooter> | undefined;
 	let editor: PipeCursorEditor | undefined;
 	let imagePreview: ReturnType<typeof installImagePreview>;
+	let removeImageFrame: (() => void) | undefined;
 	pi.registerCommand("image-preview", {
 		description: "Enlarge the last visible inline image",
 		handler: async (_args, ctx) => {
@@ -27,6 +28,8 @@ export default function (pi: ExtensionAPI) {
 		handler: async () => { await editor?.pickSlash(); },
 	});
 	pi.on("session_start", (_event, ctx) => {
+		removeImageFrame?.();
+		removeImageFrame = ctx.mode === "tui" ? installImageFrame() : undefined;
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			imagePreview?.dispose();
 			imagePreview = ctx.mode === "tui" ? installImagePreview(tui, ctx) : undefined;
@@ -56,6 +59,8 @@ export default function (pi: ExtensionAPI) {
 		editor = undefined;
 		imagePreview?.dispose();
 		imagePreview = undefined;
+		removeImageFrame?.();
+		removeImageFrame = undefined;
 		if (ctx.mode === "tui") ctx.ui.setWorkingVisible(true);
 	});
 }

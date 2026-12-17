@@ -32,6 +32,15 @@ test("Pi maps bash calls to the shared destructive command and dotenv rules", as
   assert.equal(await call("bash", { command: "cat config/.env.example" }), undefined);
 });
 
+test("Pi applies the shell rules to background job commands", async () => {
+  const call = toolCall();
+  const result = await call("job", { action: "start", command: "rm -rf ./build" });
+  assert.equal(result?.block, true);
+  assert.match(result.reason, /recursive rm/);
+  assert.equal(await call("job", { action: "start", command: "npm run dev" }), undefined);
+  assert.equal(await call("job", { action: "logs", id: 1 }), undefined);
+});
+
 test("Pi maps read, edit and write paths but ignores unrelated tools", async () => {
   const call = toolCall();
   for (const name of ["read", "edit", "write"]) {
