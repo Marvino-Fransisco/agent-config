@@ -4,10 +4,13 @@ import { matchesKey, truncateToWidth, wrapTextWithAnsi, type AutocompleteProvide
 import { autocompleteHint, autocompleteTitle, ruleText } from "../../shared/autocomplete-widget.ts";
 import { hideCaret } from "../../shared/caret.ts";
 import { slashToken, type createSlashAnywhere } from "./slash-anywhere.ts";
+import { markerAt, type ImageMarkers } from "./image-markers.ts";
+import type { MarkerPreview } from "./marker-preview.ts";
 
 const BLUE_RAIL = "\x1b[38;2;90;175;255m│\x1b[39m ";
 const BORDER_RE = /^(?=.*─)\s*─*\s*(?:[↑↓]\s*\d+\s*more\s*─*\s*)?$/i;
 const SLASH_CHAR = /^[\w/:-]$/;
+const BRACKETED_PASTE = /^\x1b\[200~([\s\S]*)\x1b\[201~$/;
 let triggerAutocomplete: ((this: unknown) => void) | null | undefined;
 function autocompleteTrigger() {
 	if (triggerAutocomplete === undefined) {
@@ -24,6 +27,8 @@ export class PipeCursorEditor extends CustomEditor {
 	private readonly run: Pick<ExtensionContext, "isIdle" | "abort"> & {
 		placeAbortPrompt?: (render?: (width: number) => string[]) => boolean;
 		slashAnywhere?: ReturnType<typeof createSlashAnywhere>;
+		imageMarkers?: ImageMarkers;
+		markerPreview?: () => MarkerPreview | undefined;
 	};
 	private readonly bindings: ConstructorParameters<typeof CustomEditor>[2];
 
@@ -45,6 +50,19 @@ export class PipeCursorEditor extends CustomEditor {
 		if (!this.run.slashAnywhere) return;
 		const { line, col } = this.getCursor();
 		return slashToken(this.getLines(), line, col);
+	}
+
+	insertTextAtCursor(text: string): void {
+		super.insertTextAtCursor(this.imageMarkerText(text) ?? text);
+	}
+
+	private imageMarkerText(text: string) {
+		const markers = this.run.imageMarkers?.markers(text, this.getText());
+		if (!markers) return;
+		const { line, col } = this.getCursor();
+		const before = this.getLines()[line]?.[col - 1];
+		const after = this.getLines()[line]?.[col];
+		return `${before && !/\s/.test(before) ? " " : ""}${markers}${after && !/\s/.test(after) ? " " : ""}`;
 	}
 
 	clearAbortConfirmation(): void {
@@ -70,6 +88,12 @@ export class PipeCursorEditor extends CustomEditor {
 		if (interrupt && !this.isShowingAutocomplete() && !this.run.isIdle()) {
 			this.confirmAbort = this.run.placeAbortPrompt?.((width) => this.renderAbortPrompt(width)) ? "widget" : "inline";
 			this.tui.requestRender();
+			return;
+		}
+		const pasted = BRACKETED_PASTE.exec(data)?.[1];
+		const markers = pasted === undefined ? undefined : this.imageMarkerText(pasted);
+		if (markers) {
+			super.insertTextAtCursor(markers);
 			return;
 		}
 		const wasCompleting = this.isShowingAutocomplete();
@@ -139,7 +163,21 @@ export class PipeCursorEditor extends CustomEditor {
 		if (this.menuRows) this.menuRows.offset = prompt.length;
 		const boxStart = (this.menuRows?.boxStart ?? 0) + prompt.length;
 		this.inputRules = boxBottom >= 2 ? [boxStart, boxStart + boxBottom] : undefined;
-		return prompt.length ? [...prompt, ...lines] : lines;
+		const output = prompt.length ? [...prompt, ...lines] : lines;
+		this.updateMarkerPreview(output.length - boxStart);
+		return output;
+	}
+
+	private updateMarkerPreview(rowsFromRule: number) {
+		const preview = this.run.markerPreview?.();
+		if (!preview) return;
+		let path: string | undefined;
+		if (this.focused && !this.isShowingAutocomplete()) {
+			const { line, col } = this.getCursor();
+			const id = markerAt(this.getLines()[line] ?? "", col);
+			path = id === undefined ? undefined : this.run.imageMarkers?.pathOf(id);
+		}
+		preview.update(path, rowsFromRule);
 	}
 
 	private renderAbortPrompt(width: number): string[] {

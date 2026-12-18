@@ -82,3 +82,11 @@ test("queued, non-interactive, and image messages are not intercepted", async ()
   ]) assert.equal(await handler(event, ctx), undefined);
   assert.equal(events.length, 0);
 });
+
+test("messages whose images come from [image #n] markers keep the undo window", async () => {
+  const { handler, ctx, input: key, getEditor } = setup();
+  const result = handler({ text: "look [image #1]", source: "interactive", images: [{}] }, ctx);
+  key("escape");
+  assert.deepEqual(await result, { action: "handled" });
+  assert.equal(getEditor(), "look [image #1]");
+});

@@ -6,7 +6,7 @@ const UNDO_WINDOW_MS = 1500;
 
 export default function (pi: ExtensionAPI) {
   pi.on("input", async (event, ctx) => {
-    if (ctx.mode !== "tui" || event.source !== "interactive" || event.streamingBehavior || event.images?.length) return;
+    if (ctx.mode !== "tui" || event.source !== "interactive" || event.streamingBehavior || (event.images?.length && !/\[image #\d+\]/.test(event.text))) return;
 
     const deadline = performance.now() + UNDO_WINDOW_MS;
     const pending = { text: event.text as string | undefined, indicator: "", handled: false };

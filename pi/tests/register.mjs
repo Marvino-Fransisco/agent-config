@@ -17,7 +17,7 @@ const stubs = new URL("./stubs.mjs", import.meta.url).href;
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier === "@earendil-works/pi-agent-core" ||
-        (specifier === "@earendil-works/pi-tui" && /\/(?:image-preview\.ts|image-preview\.test\.ts|jobs\/panel\.ts|jobs\.test\.ts)$/.test(context.parentURL ?? "")) ||
+        (specifier === "@earendil-works/pi-tui" && /\/(?:image-frame\.ts|image-frame\.test\.ts|image-gallery\.ts|image-gallery\.test\.ts|user-message-images\.ts|marker-preview\.ts|marker-preview\.test\.ts|jobs\/panel\.ts|jobs\.test\.ts)$/.test(context.parentURL ?? "")) ||
         (specifier === "@earendil-works/pi-ai" && context.parentURL?.includes("/extensions/thinking-shortcuts/")) ||
         (specifier === "@earendil-works/pi-tui" && context.parentURL?.includes("/extensions/tutor/") && !context.parentURL.endsWith("/split.ts"))) {
       return next(specifier, { ...context, parentURL: anchor });
