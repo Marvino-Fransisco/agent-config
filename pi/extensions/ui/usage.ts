@@ -5,14 +5,16 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createNotes } from "../shared/panel.ts";
+import { formatDuration } from "./widget/run-stats.ts";
 
 const run = promisify(execFile);
 const CLAUDE_ENDPOINT = "https://api.anthropic.com/api/oauth/usage";
 const CODEX_ENDPOINT = "https://chatgpt.com/backend-api/wham/usage";
-const CLAUDE_WINDOWS = [["five_hour", "Current session"], ["seven_day", "Current week (all models)"], ["seven_day_opus", "Current week (Opus)"], ["seven_day_sonnet", "Current week (Sonnet)"]] as const;
 const HOUR = 3600;
+const DAY = 24 * HOUR;
+const CLAUDE_WINDOWS = [["five_hour", "Current session", 5 * HOUR], ["seven_day", "Current week (all models)", 7 * DAY], ["seven_day_opus", "Current week (Opus)", 7 * DAY], ["seven_day_sonnet", "Current week (Sonnet)", 7 * DAY]] as const;
 
-type Row = { label: string; percent: number; resetsAt: number | null };
+type Row = { label: string; percent: number; resetsAt: number | null; windowSeconds: number | null };
 type ClaudeWindow = { utilization?: unknown; resets_at?: unknown } | null | undefined;
 type CodexWindow = { used_percent?: unknown; limit_window_seconds?: unknown; reset_after_seconds?: unknown } | null | undefined;
 type Provider = "claude" | "codex";
@@ -25,6 +27,10 @@ const RED = "\x1b[31m";
 const TRACK = "\x1b[48;2;64;64;64m";
 const RESET_TRACK = "\x1b[49m";
 const RESET = "\x1b[39m";
+const MARKER = "\x1b[97m│";
+const DIM = "\x1b[2m";
+const RESET_DIM = "\x1b[22m";
+const FILL_BG: Record<string, string> = { [SAFE]: "\x1b[48;2;105;180;255m", [YELLOW]: "\x1b[43m", [RED]: "\x1b[41m" };
 
 export function levelColor(percent: number): string {
 	if (percent >= 90) return RED;
@@ -32,10 +38,36 @@ export function levelColor(percent: number): string {
 	return SAFE;
 }
 
-function bar(percent: number, width: number): string {
+export function paceColor(percent: number, pace: number | null): string {
+	if (pace === null) return levelColor(percent);
+	return percent >= 90 || percent > pace ? RED : SAFE;
+}
+
+export function pacePercent(row: Pick<Row, "resetsAt" | "windowSeconds">, now: number): number | null {
+	if (row.resetsAt === null || !row.windowSeconds) return null;
+	const elapsed = row.windowSeconds - (row.resetsAt - now) / 1000;
+	return Math.min(100, Math.max(0, elapsed / row.windowSeconds * 100));
+}
+
+function bar(percent: number, width: number, color: string, pace: number | null): string {
 	const halves = Math.round(Math.min(100, Math.max(0, percent)) / 100 * width * 2);
-	const filled = "█".repeat(Math.floor(halves / 2)) + (halves % 2 ? "▌" : "");
-	return filled.padEnd(width, " ");
+	const full = Math.floor(halves / 2);
+	const cells: string[] = Array.from({ length: width }, (_, index) => index < full ? "█" : index === full && halves % 2 ? "▌" : " ");
+	if (pace !== null && width > 0) {
+		const index = Math.min(width - 1, Math.floor(pace / 100 * width));
+		cells[index] = `${index < full ? FILL_BG[color] ?? "" : ""}${MARKER}${color}${TRACK}`;
+	}
+	return `${color}${TRACK}${cells.join("")}${RESET_TRACK}${RESET}`;
+}
+
+function paceText(row: Row, now: number): string {
+	if (row.resetsAt === null || !row.windowSeconds) return "";
+	const window = row.windowSeconds;
+	const elapsed = Math.min(window, Math.max(0, window - (row.resetsAt - now) / 1000));
+	if (window > DAY) return ` · day ${Math.min(Math.round(window / DAY), Math.floor(elapsed / DAY) + 1)} of ${Math.round(window / DAY)}`;
+	const hours = Math.floor(elapsed / HOUR);
+	const minutes = Math.floor((elapsed % HOUR) / 60);
+	return ` · ${hours ? `${hours}h ${minutes}m` : `${minutes}m`} of ${Math.round(window / HOUR)}h`;
 }
 
 function resetText(at: number, now: number, timeZone: string): string {
@@ -48,17 +80,19 @@ function resetText(at: number, now: number, timeZone: string): string {
 function render(rows: Row[], now: number, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, barWidth = MAX_BAR): string {
 	if (!rows.length) throw new Error("Usage response had no limit windows");
 	return rows.map((row) => {
-		const color = levelColor(row.percent);
-		return [row.label, `${color}${TRACK}${bar(row.percent, barWidth)}${RESET_TRACK}${RESET} ${color}${row.percent.toFixed(0)}% used${RESET}`, row.resetsAt === null ? "" : resetText(row.resetsAt, now, timeZone)].filter(Boolean).join("\n");
+		const pace = pacePercent(row, now);
+		const color = paceColor(row.percent, pace);
+		const reset = row.resetsAt === null ? "" : `${resetText(row.resetsAt, now, timeZone)}${DIM}${paceText(row, now)}${RESET_DIM}`;
+		return [row.label, `${bar(row.percent, barWidth, color, pace)} ${color}${row.percent.toFixed(0)}% used${RESET}`, reset].filter(Boolean).join("\n");
 	}).join("\n\n");
 }
 
 export function formatClaudeUsage(data: Record<string, ClaudeWindow>, now = Date.now(), timeZone?: string, barWidth?: number): string {
-	return render(CLAUDE_WINDOWS.flatMap(([key, label]) => {
+	return render(CLAUDE_WINDOWS.flatMap(([key, label, windowSeconds]) => {
 		const window = data[key];
 		if (typeof window?.utilization !== "number") return [];
 		const reset = typeof window.resets_at === "string" ? Date.parse(window.resets_at) : NaN;
-		return [{ label, percent: window.utilization, resetsAt: Number.isNaN(reset) ? null : reset }];
+		return [{ label, percent: window.utilization, resetsAt: Number.isNaN(reset) ? null : reset, windowSeconds }];
 	}), now, timeZone, barWidth);
 }
 
@@ -73,7 +107,7 @@ export function formatCodexUsage(data: { rate_limit?: { primary_window?: CodexWi
 		const window = data.rate_limit?.[key];
 		if (typeof window?.used_percent !== "number") return [];
 		const resetAfter = typeof window.reset_after_seconds === "number" ? now + window.reset_after_seconds * 1000 : null;
-		return [{ label: codexLabel(window.limit_window_seconds, fallback), percent: window.used_percent, resetsAt: resetAfter }];
+		return [{ label: codexLabel(window.limit_window_seconds, fallback), percent: window.used_percent, resetsAt: resetAfter, windowSeconds: typeof window.limit_window_seconds === "number" ? window.limit_window_seconds : null }];
 	}), now, timeZone, barWidth);
 }
 
@@ -137,6 +171,38 @@ async function codexUsage(ctx: ExtensionContext): Promise<Formatter> {
 	return (barWidth) => formatCodexUsage(data as Parameters<typeof formatCodexUsage>[0], Date.now(), undefined, barWidth);
 }
 
+type CacheEntry = { type?: string; timestamp?: string; message?: { role?: string; provider?: string; model?: string; usage?: { input?: number; cacheRead?: number; cacheWrite?: number } } };
+
+export function cacheTtlMs(provider: string | undefined): number {
+	return provider === "claude-bridge" ? 60 * 60000 : 5 * 60000;
+}
+
+export function promptCacheText(entries: CacheEntry[], model: { provider?: string; id?: string } | undefined, now = Date.now()): string {
+	const calls = entries.filter((entry) => entry.type === "message" && entry.message?.role === "assistant" && entry.message.usage
+		&& entry.message.provider === model?.provider && entry.message.model === model?.id);
+	if (!calls.length) return "Prompt cache (main)\nNo requests yet for this model in this session";
+	let input = 0, read = 0, misses = 0;
+	calls.forEach((entry, index) => {
+		const usage = entry.message!.usage!;
+		input += (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+		read += usage.cacheRead ?? 0;
+		if (index > 0 && !usage.cacheRead) misses++;
+	});
+	const ttl = cacheTtlMs(model?.provider);
+	const last = Date.parse(calls.at(-1)!.timestamp ?? "");
+	const idle = Number.isNaN(last) ? undefined : Math.max(0, now - last);
+	const warm = idle !== undefined && idle < ttl;
+	const state = idle === undefined ? "unknown" : `${warm ? `${SAFE}warm` : `${YELLOW}cold`}${RESET} (${ttl >= 3600000 ? "1h" : "5m"} TTL, last activity ${formatDuration(idle)} ago)`;
+	const share = input ? Math.round(read / input * 100) : 0;
+	return `Prompt cache (main)\n${calls.length} request${calls.length === 1 ? "" : "s"} · ${share}% of input tokens from cache · ${misses ? `${misses} miss${misses === 1 ? "" : "es"}` : "no misses"} · ${state}`;
+}
+
+function cacheSection(ctx: ExtensionContext | undefined): string {
+	if (!ctx) return "";
+	try { return `\n\n${promptCacheText(ctx.sessionManager.getBranch() as CacheEntry[], ctx.model)}`; }
+	catch { return ""; }
+}
+
 const strip = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, "");
 
 async function loadUsage(ctx: ExtensionContext): Promise<{ title: string; format: Formatter }> {
@@ -161,9 +227,10 @@ export function registerUsageCommand(pi: ExtensionAPI): void {
 	function readText(width: number): string {
 		if (latest) load(latest);
 		const result = state.result;
-		if (!result) return "Loading usage…";
-		if ("error" in result) return result.error;
-		return `${result.title}${state.loading ? " (refreshing…)" : ""}\n\n${result.format(Math.max(10, Math.min(MAX_BAR, width - 12)))}`;
+		const cache = cacheSection(latest);
+		if (!result) return `Loading usage…${cache}`;
+		if ("error" in result) return `${result.error}${cache}`;
+		return `${result.title}${state.loading ? " (refreshing…)" : ""}\n\n${result.format(Math.max(10, Math.min(MAX_BAR, width - 12)))}${cache}`;
 	}
 
 	pi.events?.on("ui:panel:opening", (data) => { if ((data as { name: string }).name !== "usage") panel?.close(); });
@@ -189,7 +256,7 @@ export function registerUsageCommand(pi: ExtensionAPI): void {
 			}
 			try {
 				const { title, format } = await loadUsage(ctx);
-				ctx.ui.notify(`${title}\n\n${strip(format(MAX_BAR))}`);
+				ctx.ui.notify(`${title}\n\n${strip(format(MAX_BAR) + cacheSection(ctx))}`);
 			} catch (error) {
 				ctx.ui.notify(`Usage: ${error instanceof Error ? error.message : String(error)}`, "error");
 			}
