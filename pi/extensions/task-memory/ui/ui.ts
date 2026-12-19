@@ -45,7 +45,7 @@ export function installWidget(
       dispose() { if (timer) clearInterval(timer); setRerender(undefined); },
       invalidate() {},
       render(width: number): string[] {
-        const { task, phase: input, percent, thresholds, baseline, pendingMessage, pendingIndicator, renderAbortPrompt } = getState();
+        const { task, phase: input, percent, thresholds, baseline, pendingMessage, pendingIndicator, renderAbortPrompt, statusLines } = getState();
         const phase = derivePhase({
           ...input,
           hasTask: task !== null,
@@ -54,9 +54,10 @@ export function installWidget(
 
         const active = input.running || input.compacting || input.resuming;
         const icon = `${BLUE}${active ? STARS[frame % STARS.length] : PHASE_ICON[phase]}${RESET}`;
-        const label = phase === "idle" ? theme.fg("dim", phase) : animatePhase(phase, frame);
+        const label = phase === "idle" ? theme.fg("muted", phase) : animatePhase(phase, frame);
         const head = `${icon} ${label}`;
-        const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}`;
+        const extra = statusLines?.() ?? { lines: [] };
+        const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}${extra.suffix ?? ""}`;
         const lines: string[] = [];
         if (pendingMessage && width > 0) {
           const padding = width > 2 ? 1 : 0;
@@ -72,6 +73,7 @@ export function installWidget(
         lines.push(...(renderAbortPrompt?.(width) ?? []));
         if (lines.length) lines.push("");
         lines.push(truncateToWidth(status, width, "…"));
+        lines.push(...extra.lines.map((line) => truncateToWidth(theme.fg("muted", line), width, "…")));
         const lvl = contextLevel(percent, thresholds, baseline);
 
         if (percent !== null && lvl === "must") {

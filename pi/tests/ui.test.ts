@@ -20,9 +20,10 @@ test("installs the editor, footer and topbar with shared branch data", () => {
     mode: "tui",
     ui: {
       setWorkingIndicator: () => {},
+      theme: { fg: (_color: string, text: string) => text },
       setEditorComponent: (factory: (...args: unknown[]) => unknown) => { editor = factory({ requestRender() {} }, {}, { matches: (data: string) => data === "escape" }); },
       setFooter: (factory: (...args: unknown[]) => unknown) => { footer = factory({}, {}, footerData); },
-      setWidget: (_name: string, factory: (...args: unknown[]) => unknown, options: { placement: string }) => { widget = factory({ requestRender() {} }, {}); widgetPlacement = options.placement; },
+      setWidget: (_name: string, factory: (...args: unknown[]) => unknown, options: { placement: string }) => { widget = factory({ requestRender() {} }, { fg: (_c: string, t: string) => t }); widgetPlacement = options.placement; },
       setHeader: () => {},
     },
     getContextUsage: () => ({ percent: 30 }),
@@ -56,8 +57,8 @@ test("installs the editor, footer and topbar with shared branch data", () => {
   editor.handleMouse({ y: 4 });
   assert.equal(editor.lastMouse.y, 1);
   assert.deepEqual(footer.render(100), []);
-  const row = stripVTControlCharacters(widget.render(100)[0]);
-  assert.match(row, /^\/project \(main\) +test-model • medium$/);
+  const [row] = widget.render(100).map((line: string) => stripVTControlCharacters(line));
+  assert.match(row, /^\/project \(main\) · esc to interrupt +test-model • medium$/);
   assert.equal(row.length, 100);
   assert.equal(widgetPlacement, "belowEditor");
   editor.autocomplete = false;
@@ -89,6 +90,23 @@ test("Main only renders a caret while focused without changing draft text", () =
   editor.focused = false;
   (editor as any).lines = ["────", `dr${caret}ft`, "────"];
   assert.equal(editor.render(5)[1], "draft");
+});
+
+test("Main shows the clock at the right of the top input rule", () => {
+  const editor = new PipeCursorEditor(
+    { isIdle: () => true, abort() {}, clock: () => "10:27 PM" },
+    { requestRender() {} } as never,
+    {} as never,
+    {} as never,
+  );
+  (editor as any).borderColor = (text: string) => text;
+  (editor as any).lines = ["─".repeat(30), "draft", "─".repeat(30)];
+  const lines = editor.render(30).map((line) => stripVTControlCharacters(line));
+  assert.equal(lines[0], `${"─".repeat(18)} 10:27 PM ──`);
+  assert.equal(lines[0].length, 30);
+  assert.equal(lines[2], "─".repeat(30));
+  (editor as any).lines = ["─── ↑ 3 more ───", "draft", "─".repeat(30)];
+  assert.equal(stripVTControlCharacters(editor.render(30)[0]), "─── ↑ 3 more ───");
 });
 
 test("only Enter confirms abort; dismissing or typing keeps the run and draft intact", () => {

@@ -10,4 +10,5 @@ export interface WidgetState {
   pendingMessage?: string;
   pendingIndicator?: string;
   renderAbortPrompt?: (width: number) => string[];
+  statusLines?: () => { suffix?: string; lines: string[] };
 }

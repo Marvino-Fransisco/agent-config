@@ -64,6 +64,7 @@ export default function (pi: ExtensionAPI) {
   pi.events?.on("task-memory:footer:available", (data) => {
     if (rerender && ctxRef?.mode === "tui") (data as { available: boolean }).available = true;
   });
+  pi.events?.on("ui:status-lines:changed", () => rerender?.());
   pi.events?.on("ui:panel:opening", (data) => {
     if ((data as { name: string }).name !== "task") notes?.close();
   });
@@ -349,6 +350,11 @@ export default function (pi: ExtensionAPI) {
       },
       percent: ctxRef ? framePct(ctxRef) : null,
       thresholds: th, baseline, pendingMessage, pendingIndicator, renderAbortPrompt,
+      statusLines: () => {
+        const request: { suffix?: string; lines: string[] } = { lines: [] };
+        pi.events?.emit("ui:status-lines", request);
+        return request;
+      },
     }), (callback) => { rerender = callback; }, (tui, theme) => {
       notes?.close();
       notes = createNotes(tui, theme, () => {

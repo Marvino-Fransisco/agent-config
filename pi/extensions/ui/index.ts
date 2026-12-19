@@ -5,6 +5,7 @@ import { createImageMarkers } from "./editor/image-markers.ts";
 import { createMarkerPreview, type MarkerPreview } from "./editor/marker-preview.ts";
 import { installContextFooter } from "./footer/context-footer.ts";
 import { installTopbar } from "./widget/topbar.ts";
+import { createRunStats, formatClock } from "./widget/run-stats.ts";
 import { registerContextCommand } from "./context.ts";
 import { registerDashboard } from "./dashboard.ts";
 import { registerUsageCommand } from "./usage.ts";
@@ -15,12 +16,15 @@ import { installUserMessageImages } from "./user-message-images.ts";
 export default function (pi: ExtensionAPI) {
 	registerContextCommand(pi);
 	registerUsageCommand(pi);
+	const runStats = createRunStats(pi);
 	let getFooterData: ReturnType<typeof installContextFooter> | undefined;
 	let editor: PipeCursorEditor | undefined;
 	let removeImageFrame: (() => void) | undefined = installImageFrame();
 	let removeImageGallery: (() => void) | undefined = installImageGallery(ToolExecutionComponent);
 	let removeUserImages: (() => void) | undefined = installUserMessageImages(InteractiveMode, UserMessageComponent);
 	let markerPreview: MarkerPreview | undefined;
+	let refreshTopbar: (() => void) | undefined;
+	let clockTimer: ReturnType<typeof setInterval> | undefined;
 	const imageMarkers = createImageMarkers((path) => markerPreview?.prepare(path));
 	pi.on("input", async (event) => {
 		if (event.source !== "interactive") return;
@@ -47,6 +51,7 @@ export default function (pi: ExtensionAPI) {
 				slashAnywhere: ctx.mode === "tui" ? createSlashAnywhere(pi, ctx) : undefined,
 				imageMarkers,
 				markerPreview: () => markerPreview,
+				clock: ctx.mode === "tui" ? () => ctx.ui.theme.fg("muted", formatClock(Date.now())) : undefined,
 				placeAbortPrompt: (render) => {
 					const prompt = { render, handled: false };
 					pi.events?.emit("ui:abort-prompt", prompt);
@@ -55,20 +60,38 @@ export default function (pi: ExtensionAPI) {
 			}, tui, theme, kb);
 			markerPreview?.dispose();
 			markerPreview = ctx.mode === "tui" ? createMarkerPreview(tui, editor) : undefined;
+			if (clockTimer) clearInterval(clockTimer);
+			clockTimer = undefined;
+			if (ctx.mode === "tui") {
+				let shown = formatClock(Date.now());
+				clockTimer = setInterval(() => {
+					const time = formatClock(Date.now());
+					if (time !== shown) { shown = time; tui.requestRender(); }
+				}, 5000);
+				clockTimer.unref?.();
+			}
 			return editor;
 		});
 		getFooterData = installContextFooter(ctx);
-		installTopbar(ctx, getFooterData);
+		if (ctx.mode === "tui") runStats.install(ctx);
+		refreshTopbar = installTopbar(ctx, getFooterData);
 	});
 	pi.on("agent_start", (_event, ctx) => {
 		if (ctx.mode !== "tui") return;
+		refreshTopbar?.();
 		const request = { available: false };
 		pi.events?.emit("task-memory:footer:available", request);
 		ctx.ui.setWorkingVisible(!request.available);
 	});
-	pi.on("agent_settled", () => editor?.clearAbortConfirmation());
+	pi.on("agent_settled", () => {
+		editor?.clearAbortConfirmation();
+		refreshTopbar?.();
+	});
 	pi.on("session_shutdown", (_event, ctx) => {
 		editor = undefined;
+		refreshTopbar = undefined;
+		if (clockTimer) clearInterval(clockTimer);
+		clockTimer = undefined;
 		markerPreview?.dispose();
 		markerPreview = undefined;
 		removeImageFrame?.();

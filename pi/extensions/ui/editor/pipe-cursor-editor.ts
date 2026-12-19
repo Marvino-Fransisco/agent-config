@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import { CustomEditor, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth, wrapTextWithAnsi, type AutocompleteProvider, type TuiMouseEvent } from "@earendil-works/pi-tui";
+import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi, type AutocompleteProvider, type TuiMouseEvent } from "@earendil-works/pi-tui";
 import { autocompleteHint, autocompleteTitle, ruleText } from "../../shared/autocomplete-widget.ts";
 import { hideCaret } from "../../shared/caret.ts";
 import { slashToken, type createSlashAnywhere } from "./slash-anywhere.ts";
@@ -9,6 +9,7 @@ import type { MarkerPreview } from "./marker-preview.ts";
 
 const BLUE_RAIL = "\x1b[38;2;90;175;255m│\x1b[39m ";
 const BORDER_RE = /^(?=.*─)\s*─*\s*(?:[↑↓]\s*\d+\s*more\s*─*\s*)?$/i;
+const PLAIN_RULE = /^─+$/;
 const SLASH_CHAR = /^[\w/:-]$/;
 const BRACKETED_PASTE = /^\x1b\[200~([\s\S]*)\x1b\[201~$/;
 let triggerAutocomplete: ((this: unknown) => void) | null | undefined;
@@ -29,6 +30,7 @@ export class PipeCursorEditor extends CustomEditor {
 		slashAnywhere?: ReturnType<typeof createSlashAnywhere>;
 		imageMarkers?: ImageMarkers;
 		markerPreview?: () => MarkerPreview | undefined;
+		clock?: () => string | undefined;
 	};
 	private readonly bindings: ConstructorParameters<typeof CustomEditor>[2];
 
@@ -163,9 +165,18 @@ export class PipeCursorEditor extends CustomEditor {
 		if (this.menuRows) this.menuRows.offset = prompt.length;
 		const boxStart = (this.menuRows?.boxStart ?? 0) + prompt.length;
 		this.inputRules = boxBottom >= 2 ? [boxStart, boxStart + boxBottom] : undefined;
+		const boxTop = this.menuRows?.boxStart ?? 0;
+		if (boxBottom >= 2) lines[boxTop] = this.withClock(lines[boxTop] ?? "", width);
 		const output = prompt.length ? [...prompt, ...lines] : lines;
 		this.updateMarkerPreview(output.length - boxStart);
 		return output;
+	}
+
+	private withClock(rule: string, width: number): string {
+		const time = this.run.clock?.();
+		const size = time ? visibleWidth(time) : 0;
+		if (!time || !PLAIN_RULE.test(stripVTControlCharacters(rule)) || width < size + 8) return rule;
+		return `${this.borderColor("─".repeat(width - size - 4))} ${time} ${this.borderColor("──")}`;
 	}
 
 	private updateMarkerPreview(rowsFromRule: number) {
