@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { stripVTControlCharacters } from "node:util";
 import assert from "node:assert/strict";
-import { Container, Text } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text } from "@earendil-works/pi-tui";
 import { bashCallLines, bashMeta, compactBash, countOutputLines, formatElapsed } from "../extensions/ui/bash-call.ts";
 
 const theme = { fg: (_c: string, t: string) => t, bold: (t: string) => t };
@@ -45,4 +45,14 @@ test("compact bash renderer keeps the built-in output but moves the timer into t
   assert.deepEqual(plain(call.render(60) as string[]), ["$ npm test (2.0s · 2 lines)"]);
   context.lastComponent = call;
   assert.equal(renderers.renderCall!({ command: "npm test" }, theme as never, context), call);
+});
+
+test("compact bash output starts right under the command line", () => {
+  const collapsed = compactBash({ renderResult() { const box = new Container(); box.addChild(new Spacer(1)); box.addChild(new Text("out", 0, 0)); return box; } } as never);
+  const expanded = compactBash({ renderResult() { const box = new Container(); box.addChild(new Text("\nout", 0, 0)); return box; } } as never);
+  const context = () => ({ args: { command: "ls" }, state: {}, executionStarted: true, expanded: false, durationMs: 0, isError: false, lastComponent: undefined }) as any;
+  for (const renderers of [collapsed, expanded]) {
+    const result = renderers.renderResult!({ content: [{ type: "text", text: "out" }] } as never, { expanded: false, isPartial: false }, theme as never, context()) as Container;
+    assert.deepEqual(plain(result.render(20)).map((line) => line.trimEnd()), ["out"]);
+  }
 });

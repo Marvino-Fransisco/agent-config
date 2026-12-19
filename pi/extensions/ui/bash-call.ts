@@ -1,6 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI, Theme, ToolRenderers } from "@earendil-works/pi-coding-agent";
-import { Container, truncateToWidth, visibleWidth, wrapTextWithAnsi, type Component } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text, truncateToWidth, visibleWidth, wrapTextWithAnsi, type Component } from "@earendil-works/pi-tui";
 import { formatDuration } from "./widget/run-stats.ts";
 
 type Timing = { startedAt?: number; endedAt?: number; outputLines?: number };
@@ -73,6 +73,17 @@ function dropTimer(component: Component) {
 	if (last && typeof text === "string" && TIMER_LINE.test(stripVTControlCharacters(text).trim())) box.removeChild(last);
 }
 
+function dropLeadingGap(component: Component) {
+	const box = component as Partial<Pick<Container, "children" | "removeChild">>;
+	if (!Array.isArray(box.children) || typeof box.removeChild !== "function") return;
+	const first = box.children[0];
+	if (first instanceof Spacer) box.removeChild(first);
+	else if (first instanceof Text) {
+		const text: unknown = Object.getOwnPropertyDescriptor(first, "text")?.value;
+		if (typeof text === "string" && text.startsWith("\n")) first.setText(text.slice(1));
+	}
+}
+
 export function compactBash(base: ToolRenderers | undefined): ToolRenderers {
 	return {
 		...base,
@@ -96,6 +107,7 @@ export function compactBash(base: ToolRenderers | undefined): ToolRenderers {
 			if (!options.isPartial || context.isError) state.endedAt ??= Date.now();
 			const component = base?.renderResult?.(result, options, resultTheme, context) ?? new Container();
 			dropTimer(component);
+			dropLeadingGap(component);
 			return component;
 		},
 	};

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -30,6 +30,32 @@ test("Pi maps bash calls to the shared destructive command and dotenv rules", as
   }
   assert.equal(await call("bash", { command: "git status --short" }), undefined);
   assert.equal(await call("bash", { command: "cat config/.env.example" }), undefined);
+});
+
+test("commits are blocked directly and through scripts", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-hook-commit-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const verb = "commit";
+  writeFileSync(join(dir, "release.sh"), `git add .\ngit ${verb} -m x\n`);
+  writeFileSync(join(dir, "nested.sh"), "bash release.sh\n");
+  writeFileSync(join(dir, "safe.sh"), `# git ${verb}\ngit status\n`);
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ scripts: { release: "./release.sh", build: "tsc" } }));
+  const call = toolCall(dir);
+  for (const command of [
+    `git ${verb} -m x`,
+    `git -C "/a b" ${verb}`,
+    `git add . && git ${verb}`,
+    "./release.sh",
+    "bash nested.sh",
+    "npm run release",
+  ]) {
+    const result = await call("bash", { command });
+    assert.equal(result?.block, true, command);
+    assert.match(result.reason, /commit is not allowed/);
+  }
+  for (const command of ["git log --oneline", "git push origin dev", "cat release.sh", "bash safe.sh", "npm run build"]) {
+    assert.equal(await call("bash", { command }), undefined, command);
+  }
 });
 
 test("Pi applies the shell rules to background job commands", async () => {

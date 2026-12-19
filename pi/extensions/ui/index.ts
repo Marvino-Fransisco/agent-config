@@ -66,7 +66,7 @@ export default function (pi: ExtensionAPI) {
 				imageMarkers,
 				markerPreview: () => markerPreview,
 				chevron: () => ctx.ui.theme.fg("muted", "❯"),
-				clock: ctx.mode === "tui" ? () => ctx.ui.theme.fg("muted", formatClock(Date.now())) : undefined,
+				clock: ctx.mode === "tui" ? () => `\x1b[38;2;90;175;255m${formatClock(Date.now())}\x1b[39m` : undefined,
 				placeAbortPrompt: (render) => {
 					const prompt = { render, handled: false };
 					pi.events?.emit("ui:abort-prompt", prompt);
