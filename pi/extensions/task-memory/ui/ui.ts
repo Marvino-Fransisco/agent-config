@@ -60,14 +60,14 @@ export function installWidget(
         const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}${extra.suffix ?? ""}`;
         const lines: string[] = [];
         if (pendingMessage && width > 0) {
-          const padding = width > 2 ? 1 : 0;
-          const empty = paintPendingMessage(" ".repeat(width));
-          lines.push(empty);
-          for (const line of pendingMessage.split("\n").flatMap((text) => wrapTextWithAnsi(text, width - padding * 2))) {
-            const content = " ".repeat(padding) + line;
+          const padding = width > 4 ? 1 : 0;
+          const indent = width > 4 ? 2 : 0;
+          const wrapped = pendingMessage.split("\n").flatMap((text) => wrapTextWithAnsi(text, Math.max(1, width - padding * 2 - indent)));
+          wrapped.forEach((line, index) => {
+            const mark = indent ? (index === 0 ? "❯ " : "  ") : "";
+            const content = " ".repeat(padding) + mark + line;
             lines.push(paintPendingMessage(content + " ".repeat(Math.max(0, width - visibleWidth(content)))));
-          }
-          lines.push(empty);
+          });
           if (pendingIndicator) lines.push(truncateToWidth(pendingIndicator, width, "…"));
         }
         lines.push(...(renderAbortPrompt?.(width) ?? []));

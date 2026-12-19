@@ -19,6 +19,7 @@ export function findCutPoint(_entries, startIndex) {
 export class CustomEditor {
   focused = false;
   constructor(tui) { this.tui = tui; }
+  setPaddingX(padding) { this.paddingX = padding; }
   handleInput(data) { this.lastInput = data; }
   render() { return this.lines ?? []; }
   getText() { return this.text ?? ""; }
@@ -36,6 +37,10 @@ export class ToolExecutionComponent {
 
 export class InteractiveMode {
   addMessageToChat() {}
+}
+
+export class AssistantMessageComponent {
+  render() { return []; }
 }
 
 export class UserMessageComponent {

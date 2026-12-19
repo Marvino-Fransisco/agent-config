@@ -1,4 +1,4 @@
-import { InteractiveMode, ToolExecutionComponent, UserMessageComponent, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { AssistantMessageComponent, InteractiveMode, ToolExecutionComponent, UserMessageComponent, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { PipeCursorEditor } from "./editor/pipe-cursor-editor.ts";
 import { createSlashAnywhere } from "./editor/slash-anywhere.ts";
 import { createImageMarkers } from "./editor/image-markers.ts";
@@ -14,6 +14,7 @@ import { installImageGallery } from "./image-gallery.ts";
 import { installUserMessageImages } from "./user-message-images.ts";
 import { registerBashCall } from "./bash-call.ts";
 import { createStickyPrompt, forgetPrompts } from "./sticky-prompt.ts";
+import { BLINK_MS, installAssistantDots, setDotPainter } from "./message-dots.ts";
 
 export default function (pi: ExtensionAPI) {
 	registerContextCommand(pi);
@@ -25,10 +26,14 @@ export default function (pi: ExtensionAPI) {
 	let removeImageFrame: (() => void) | undefined = installImageFrame();
 	let removeImageGallery: (() => void) | undefined = installImageGallery(ToolExecutionComponent);
 	let removeUserImages: (() => void) | undefined = installUserMessageImages(InteractiveMode, UserMessageComponent);
+	let removeAssistantDots: (() => void) | undefined = installAssistantDots(AssistantMessageComponent);
 	let markerPreview: MarkerPreview | undefined;
 	let refreshTopbar: (() => void) | undefined;
 	let clockTimer: ReturnType<typeof setInterval> | undefined;
 	let removeSticky: (() => void) | undefined;
+	let blinkTimer: ReturnType<typeof setInterval> | undefined;
+	let runningTools = 0;
+	let viewTui: { requestRender(): void } | undefined;
 	const imageMarkers = createImageMarkers((path) => markerPreview?.prepare(path));
 	pi.on("input", async (event) => {
 		if (event.source !== "interactive") return;
@@ -46,7 +51,12 @@ export default function (pi: ExtensionAPI) {
 			removeImageFrame?.();
 			removeImageGallery?.();
 			removeUserImages?.();
-			removeImageFrame = removeImageGallery = removeUserImages = undefined;
+			removeAssistantDots?.();
+			removeImageFrame = removeImageGallery = removeUserImages = removeAssistantDots = undefined;
+		} else {
+			ctx.ui.setHiddenThinkingLabel("");
+			const theme = ctx.ui.theme;
+			setDotPainter((status, text) => status === "text" ? theme.fg("text", text) : theme.fg(status === "pending" ? "muted" : status, text));
 		}
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			editor = new PipeCursorEditor({
@@ -55,6 +65,7 @@ export default function (pi: ExtensionAPI) {
 				slashAnywhere: ctx.mode === "tui" ? createSlashAnywhere(pi, ctx) : undefined,
 				imageMarkers,
 				markerPreview: () => markerPreview,
+				chevron: () => ctx.ui.theme.fg("muted", "❯"),
 				clock: ctx.mode === "tui" ? () => ctx.ui.theme.fg("muted", formatClock(Date.now())) : undefined,
 				placeAbortPrompt: (render) => {
 					const prompt = { render, handled: false };
@@ -70,6 +81,7 @@ export default function (pi: ExtensionAPI) {
 			removeSticky = undefined;
 			if (ctx.mode === "tui") {
 				removeSticky = createStickyPrompt(tui, ctx.ui.theme);
+				viewTui = tui;
 				let shown = formatClock(Date.now());
 				clockTimer = setInterval(() => {
 					const time = formatClock(Date.now());
@@ -90,7 +102,23 @@ export default function (pi: ExtensionAPI) {
 		pi.events?.emit("task-memory:footer:available", request);
 		ctx.ui.setWorkingVisible(!request.available);
 	});
+	const stopBlink = () => {
+		if (blinkTimer) clearInterval(blinkTimer);
+		blinkTimer = undefined;
+	};
+	pi.on("tool_execution_start", () => {
+		runningTools++;
+		if (blinkTimer) return;
+		blinkTimer = setInterval(() => viewTui?.requestRender(), BLINK_MS);
+		blinkTimer.unref?.();
+	});
+	pi.on("tool_execution_end", () => {
+		runningTools = Math.max(0, runningTools - 1);
+		if (runningTools === 0) stopBlink();
+	});
 	pi.on("agent_settled", () => {
+		runningTools = 0;
+		stopBlink();
 		editor?.clearAbortConfirmation();
 		refreshTopbar?.();
 	});
@@ -102,6 +130,9 @@ export default function (pi: ExtensionAPI) {
 		removeSticky?.();
 		removeSticky = undefined;
 		forgetPrompts();
+		stopBlink();
+		runningTools = 0;
+		viewTui = undefined;
 		markerPreview?.dispose();
 		markerPreview = undefined;
 		removeImageFrame?.();
@@ -110,6 +141,8 @@ export default function (pi: ExtensionAPI) {
 		removeImageGallery = undefined;
 		removeUserImages?.();
 		removeUserImages = undefined;
+		removeAssistantDots?.();
+		removeAssistantDots = undefined;
 		if (ctx.mode === "tui") ctx.ui.setWorkingVisible(true);
 	});
 }

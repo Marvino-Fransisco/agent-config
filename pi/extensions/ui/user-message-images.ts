@@ -1,5 +1,6 @@
 import { getCapabilities, Image, type Component, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
-import { ImageGallery } from "./image-gallery.ts";
+import { flattenPadding, ImageGallery } from "./image-gallery.ts";
+import { withChevron } from "./message-dots.ts";
 import { rememberPrompt } from "./sticky-prompt.ts";
 
 type ImageBlock = { type: "image"; data: string; mimeType: string };
@@ -59,7 +60,15 @@ export function installUserMessageImages(host: { prototype: object }, message: M
     attached.set(last, { gallery, textHeight: 0 });
   };
   const patchedRender: MessagePrototype["render"] = function (width) {
-    const lines = render.call(this, width);
+    const self = this as { children?: (Component & { paddingX?: number })[]; outputPad?: number };
+    const body = self.children?.[0];
+    const pad = self.outputPad ?? 1;
+    flattenPadding(body);
+    if (body && typeof body.paddingX === "number" && body.paddingX !== pad + 2) {
+      body.paddingX = pad + 2;
+      body.invalidate();
+    }
+    const lines = withChevron(render.call(this, width), pad);
     rememberPrompt(lines, (this as { text?: unknown }).text);
     const state = attached.get(this);
     if (!state) return lines;

@@ -125,7 +125,7 @@ test("clicking a thumbnail expands inline with a side column; thumbnails switch,
       const gallery = galleryOf(tool)!;
 
       assert.equal(click(tool, 1, row - 1), undefined);
-      assert.equal(click(tool, 1 + 26 + 3, row + 1)?.handled, true);
+      assert.equal(click(tool, 2 + 1 + 26 + 3, row + 1)?.handled, true);
       assert.equal(gallery.isExpanded(), true);
       assert.equal(gallery.getSelected(), 1);
 
@@ -136,7 +136,7 @@ test("clicking a thumbnail expands inline with a side column; thumbnails switch,
       assert.ok(expanded.some((line) => line.includes("2/3 · click a thumbnail to switch")));
 
       const top = expanded.findIndex((line) => kittyStarts(line) > 0);
-      const side = 1 + (119 - 21 - 2) + 2;
+      const side = 2 + 1 + (117 - 21 - 2) + 2;
       const thumbs = [0, 1, 2].map(() => 0);
       let y = 0;
       for (let index = 0; index < 3; index++) {
@@ -148,7 +148,7 @@ test("clicking a thumbnail expands inline with a side column; thumbnails switch,
       assert.equal(gallery.getSelected(), 2);
       assert.equal(gallery.isExpanded(), true);
 
-      click(tool, 2, top + 1);
+      click(tool, 4, top + 1);
       assert.equal(gallery.isExpanded(), false);
       assert.equal(tool.render(120).filter((line) => kittyStarts(line) > 0).length, 1);
     } finally {
@@ -167,7 +167,7 @@ test("self-rendered tools route clicks below their content to the gallery", () =
       const row = lines.findIndex((line) => kittyStarts(line) > 0);
       assert.equal(row, 3);
       assert.equal(click(tool, 1, row - 1), undefined);
-      assert.deepEqual(click(tool, 3, row + 1), { handled: true });
+      assert.deepEqual(click(tool, 5, row + 1), { handled: true });
       assert.equal(galleryOf(tool)?.isExpanded(), true);
     } finally {
       remove();
@@ -229,4 +229,19 @@ test("user messages with attached images show a clickable thumbnail strip under 
       remove();
     }
   });
+});
+
+test("flattenPadding removes vertical padding from real pi-tui boxes", async () => {
+  const { Box, Text } = await import("@earendil-works/pi-tui");
+  const { flattenPadding } = await import("../extensions/ui/image-gallery.ts");
+  const box = new Box(1, 1);
+  box.addChild(new Text("hello", 0, 0));
+  assert.equal(box.render(20).length, 3);
+  flattenPadding(box as never);
+  assert.equal(box.render(20).length, 1);
+  const text = new Text("hi", 1, 1);
+  assert.equal(text.render(20).length, 3);
+  flattenPadding(text as never);
+  assert.equal(text.render(20).length, 1);
+  flattenPadding(undefined);
 });

@@ -31,6 +31,7 @@ export class PipeCursorEditor extends CustomEditor {
 		imageMarkers?: ImageMarkers;
 		markerPreview?: () => MarkerPreview | undefined;
 		clock?: () => string | undefined;
+		chevron?: () => string;
 	};
 	private readonly bindings: ConstructorParameters<typeof CustomEditor>[2];
 
@@ -38,6 +39,11 @@ export class PipeCursorEditor extends CustomEditor {
 		super(...args);
 		this.run = run;
 		this.bindings = args[2];
+		this.setPaddingX(2);
+	}
+
+	setPaddingX(padding: number): void {
+		super.setPaddingX(Math.max(2, padding));
 	}
 
 	setAutocompleteProvider(provider: AutocompleteProvider): void {
@@ -166,7 +172,11 @@ export class PipeCursorEditor extends CustomEditor {
 		const boxStart = (this.menuRows?.boxStart ?? 0) + prompt.length;
 		this.inputRules = boxBottom >= 2 ? [boxStart, boxStart + boxBottom] : undefined;
 		const boxTop = this.menuRows?.boxStart ?? 0;
-		if (boxBottom >= 2) lines[boxTop] = this.withClock(lines[boxTop] ?? "", width);
+		if (boxBottom >= 2) {
+			lines[boxTop] = this.withClock(lines[boxTop] ?? "", width);
+			const first = lines[boxTop + 1] ?? "";
+			if (first.startsWith("  ")) lines[boxTop + 1] = `${this.run.chevron?.() ?? "❯"} ${first.slice(2)}`;
+		}
 		const output = prompt.length ? [...prompt, ...lines] : lines;
 		this.updateMarkerPreview(output.length - boxStart);
 		return output;

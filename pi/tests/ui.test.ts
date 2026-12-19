@@ -20,6 +20,7 @@ test("installs the editor, footer and topbar with shared branch data", () => {
     mode: "tui",
     ui: {
       setWorkingIndicator: () => {},
+      setHiddenThinkingLabel: () => {},
       theme: { fg: (_color: string, text: string) => text },
       setEditorComponent: (factory: (...args: unknown[]) => unknown) => { editor = factory({ requestRender() {}, terminal: { columns: 100, rows: 30 }, showOverlay: () => ({ hide() {} }) }, {}, { matches: (data: string) => data === "escape" }); },
       setFooter: (factory: (...args: unknown[]) => unknown) => { footer = factory({}, {}, footerData); },

@@ -2,6 +2,7 @@ import {
   allocateImageId, getCapabilities, getCellDimensions, renderImage, Spacer,
   type Component, type Image, type TuiMouseEvent, type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
+import { DOT_WIDTH, withDot } from "./message-dots.ts";
 import { createBitmap, decodePng, drawScaled, encodePng, fillRect, fitRect, strokeRect, type Bitmap, type Rect, type Rgba } from "./png.ts";
 
 const THUMB_COLUMNS = 24;
@@ -219,11 +220,25 @@ export class ImageGallery implements Component {
   }
 }
 
+type Padded = Partial<Component> & { paddingY?: number };
+
+export function flattenPadding(component: Padded | undefined, paddingY = 0) {
+  if (!component || typeof component.paddingY !== "number" || component.paddingY === paddingY) return;
+  component.paddingY = paddingY;
+  component.invalidate?.();
+}
+
 type ToolInternals = Component & {
   children: Component[];
   imageComponents: Component[];
   imageSpacers: Component[];
   selfRenderHeight?: number;
+  contentBox?: Padded & { setBgFn?(fn?: (text: string) => string): void; setPaddingX?(padding: number): void };
+  contentText?: Padded & { paddingX?: number; setCustomBgFn?(fn?: (text: string) => string): void };
+  isPartial?: boolean;
+  expanded?: boolean;
+  result?: { isError?: boolean };
+  render(width: number): string[];
   addChild(component: Component): void;
   removeChild(component: Component): void;
   updateDisplay(): void;
@@ -232,7 +247,8 @@ type ToolInternals = Component & {
   handleMouse?(event: TuiMouseEvent): TuiMouseEventResult | undefined;
 };
 type GalleryState = { gallery: ImageGallery; spacer: Spacer; images: Component[]; spacers: Component[] };
-type ToolPrototype = Pick<ToolInternals, "updateDisplay" | "handleMouse"> & { [galleryMark]?: Pick<ToolInternals, "updateDisplay" | "handleMouse"> };
+type Patched = Pick<ToolInternals, "updateDisplay" | "handleMouse" | "render">;
+type ToolPrototype = Patched & { [galleryMark]?: Patched };
 
 const galleryMark = Symbol.for("agent-config/image-gallery");
 const states = new WeakMap<object, GalleryState>();
@@ -245,7 +261,7 @@ export function installImageGallery(target: { prototype: object }) {
   const proto = target.prototype as ToolPrototype;
   const previous = proto[galleryMark];
   if (previous) Object.assign(proto, previous);
-  const { updateDisplay, handleMouse } = proto;
+  const { updateDisplay, handleMouse, render } = proto;
   const patchedUpdate = function (this: ToolInternals) {
     const state = states.get(this);
     if (state) {
@@ -254,7 +270,19 @@ export function installImageGallery(target: { prototype: object }) {
       this.imageComponents = state.images;
       this.imageSpacers = state.spacers;
     }
+    const plain = !this.expanded;
+    flattenPadding(this.contentBox, plain ? 0 : 1);
+    flattenPadding(this.contentText, plain ? 0 : 1);
     updateDisplay.call(this);
+    if (plain) {
+      this.contentBox?.setBgFn?.(undefined);
+      this.contentBox?.setPaddingX?.(0);
+      this.contentText?.setCustomBgFn?.(undefined);
+      if (this.contentText && this.contentText.paddingX !== 0) {
+        this.contentText.paddingX = 0;
+        this.contentText.invalidate?.();
+      }
+    }
     if (getCapabilities().images !== "kitty" || this.imageComponents.length === 0) {
       states.delete(this);
       return;
@@ -270,7 +298,14 @@ export function installImageGallery(target: { prototype: object }) {
     this.imageSpacers = [next.spacer];
     states.set(this, next);
   };
-  const patchedMouse = function (this: ToolInternals, event: TuiMouseEvent) {
+  const patchedRender = function (this: ToolInternals, width: number) {
+    if (width <= DOT_WIDTH + 1) return render.call(this, width);
+    const status = this.isPartial ? "pending" : this.result?.isError ? "error" : "success";
+    return withDot(render.call(this, width - DOT_WIDTH), status);
+  };
+  const patchedMouse = function (this: ToolInternals, raw: TuiMouseEvent) {
+    const event = { ...raw, x: raw.x - DOT_WIDTH, width: raw.width - DOT_WIDTH };
+    if (event.x < 0) return undefined;
     const state = states.get(this);
     if (state && this.hasRendererDefinition?.() && this.getRenderShell?.() === "self") {
       const content = this.selfRenderHeight ?? 0;
@@ -281,11 +316,13 @@ export function installImageGallery(target: { prototype: object }) {
   };
   proto.updateDisplay = patchedUpdate;
   proto.handleMouse = patchedMouse;
-  proto[galleryMark] = { updateDisplay, handleMouse };
+  proto.render = patchedRender;
+  proto[galleryMark] = { updateDisplay, handleMouse, render };
   return () => {
     if (proto.updateDisplay !== patchedUpdate) return;
     proto.updateDisplay = updateDisplay;
     proto.handleMouse = handleMouse;
+    proto.render = render;
     delete proto[galleryMark];
   };
 }
