@@ -12,12 +12,14 @@ import { registerUsageCommand } from "./usage.ts";
 import { installImageFrame } from "./image-frame.ts";
 import { installImageGallery } from "./image-gallery.ts";
 import { installUserMessageImages } from "./user-message-images.ts";
+import { registerBashCall } from "./bash-call.ts";
 import { createStickyPrompt, forgetPrompts } from "./sticky-prompt.ts";
 
 export default function (pi: ExtensionAPI) {
 	registerContextCommand(pi);
 	registerUsageCommand(pi);
 	const runStats = createRunStats(pi);
+	registerBashCall(pi);
 	let getFooterData: ReturnType<typeof installContextFooter> | undefined;
 	let editor: PipeCursorEditor | undefined;
 	let removeImageFrame: (() => void) | undefined = installImageFrame();
