@@ -21,7 +21,7 @@ test("installs the editor, footer and topbar with shared branch data", () => {
     ui: {
       setWorkingIndicator: () => {},
       theme: { fg: (_color: string, text: string) => text },
-      setEditorComponent: (factory: (...args: unknown[]) => unknown) => { editor = factory({ requestRender() {} }, {}, { matches: (data: string) => data === "escape" }); },
+      setEditorComponent: (factory: (...args: unknown[]) => unknown) => { editor = factory({ requestRender() {}, terminal: { columns: 100, rows: 30 }, showOverlay: () => ({ hide() {} }) }, {}, { matches: (data: string) => data === "escape" }); },
       setFooter: (factory: (...args: unknown[]) => unknown) => { footer = factory({}, {}, footerData); },
       setWidget: (_name: string, factory: (...args: unknown[]) => unknown, options: { placement: string }) => { widget = factory({ requestRender() {} }, { fg: (_c: string, t: string) => t }); widgetPlacement = options.placement; },
       setHeader: () => {},

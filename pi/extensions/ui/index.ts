@@ -12,6 +12,7 @@ import { registerUsageCommand } from "./usage.ts";
 import { installImageFrame } from "./image-frame.ts";
 import { installImageGallery } from "./image-gallery.ts";
 import { installUserMessageImages } from "./user-message-images.ts";
+import { createStickyPrompt, forgetPrompts } from "./sticky-prompt.ts";
 
 export default function (pi: ExtensionAPI) {
 	registerContextCommand(pi);
@@ -25,6 +26,7 @@ export default function (pi: ExtensionAPI) {
 	let markerPreview: MarkerPreview | undefined;
 	let refreshTopbar: (() => void) | undefined;
 	let clockTimer: ReturnType<typeof setInterval> | undefined;
+	let removeSticky: (() => void) | undefined;
 	const imageMarkers = createImageMarkers((path) => markerPreview?.prepare(path));
 	pi.on("input", async (event) => {
 		if (event.source !== "interactive") return;
@@ -62,7 +64,10 @@ export default function (pi: ExtensionAPI) {
 			markerPreview = ctx.mode === "tui" ? createMarkerPreview(tui, editor) : undefined;
 			if (clockTimer) clearInterval(clockTimer);
 			clockTimer = undefined;
+			removeSticky?.();
+			removeSticky = undefined;
 			if (ctx.mode === "tui") {
+				removeSticky = createStickyPrompt(tui, ctx.ui.theme);
 				let shown = formatClock(Date.now());
 				clockTimer = setInterval(() => {
 					const time = formatClock(Date.now());
@@ -92,6 +97,9 @@ export default function (pi: ExtensionAPI) {
 		refreshTopbar = undefined;
 		if (clockTimer) clearInterval(clockTimer);
 		clockTimer = undefined;
+		removeSticky?.();
+		removeSticky = undefined;
+		forgetPrompts();
 		markerPreview?.dispose();
 		markerPreview = undefined;
 		removeImageFrame?.();

@@ -1,5 +1,6 @@
 import { getCapabilities, Image, type Component, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
 import { ImageGallery } from "./image-gallery.ts";
+import { rememberPrompt } from "./sticky-prompt.ts";
 
 type ImageBlock = { type: "image"; data: string; mimeType: string };
 type UserMessage = { role?: string; content?: unknown };
@@ -59,6 +60,7 @@ export function installUserMessageImages(host: { prototype: object }, message: M
   };
   const patchedRender: MessagePrototype["render"] = function (width) {
     const lines = render.call(this, width);
+    rememberPrompt(lines, (this as { text?: unknown }).text);
     const state = attached.get(this);
     if (!state) return lines;
     state.textHeight = lines.length;
