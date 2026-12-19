@@ -9,7 +9,7 @@ const GAP = 2;
 const INDENT = 1;
 const MAX_CANVAS_WIDTH_PX = 1800;
 const MAX_CANVAS_HEIGHT_PX = 1400;
-const BLUE: Rgba = [90, 175, 255, 255];
+export const BLUE: Rgba = [90, 175, 255, 255];
 const GRAY: Rgba = [130, 130, 130, 255];
 const BACKDROP: Rgba = [22, 22, 22, 255];
 const dim = (text: string) => `\x1b[2m${text}\x1b[22m`;
@@ -76,9 +76,9 @@ function placeCanvas(columns: number, rows: number, tiles: Tile[]) {
   return [" ".repeat(INDENT) + placed.sequence, ...Array<string>(Math.max(0, placed.rows - 1)).fill("")];
 }
 
-export function renderThumbnail(bitmap: Bitmap, columns: number, maxRows: number) {
+export function renderThumbnail(bitmap: Bitmap, columns: number, maxRows: number, border: Rgba = GRAY) {
   const rows = rowsFor(bitmap, columns, 2, maxRows);
-  return placeCanvas(columns, rows, [{ bitmap, rect: { x: 0, y: 0, width: columns, height: rows }, border: GRAY, thickness: 1, backdrop: true }]);
+  return placeCanvas(columns, rows, [{ bitmap, rect: { x: 0, y: 0, width: columns, height: rows }, border, thickness: 1, backdrop: true }]);
 }
 
 export class ImageGallery implements Component {

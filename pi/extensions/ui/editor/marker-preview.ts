@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { getCapabilities, type Component, type OverlayHandle, type OverlayOptions, type TUI } from "@earendil-works/pi-tui";
-import { renderThumbnail } from "../image-gallery.ts";
+import { BLUE, renderThumbnail } from "../image-gallery.ts";
 import { decodePng } from "../png.ts";
 
 const COLUMNS = 24;
@@ -56,7 +56,7 @@ export function createMarkerPreview(tui: TUI, editor: Component) {
     pending.add(path);
     void readFile(path).then((bytes) => new Promise<void>((resolve) => setImmediate(() => {
       const bitmap = decodePng(bytes.toString("base64"));
-      remember(path, bitmap ? renderThumbnail(bitmap, COLUMNS, MAX_ROWS) ?? null : null);
+      remember(path, bitmap ? renderThumbnail(bitmap, COLUMNS, MAX_ROWS, BLUE) ?? null : null);
       resolve();
     }))).catch(() => remember(path, null)).finally(() => {
       pending.delete(path);
