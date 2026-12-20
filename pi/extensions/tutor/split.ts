@@ -1,6 +1,7 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { HStack, ScrollView, VStack, isViewportTUI, truncateToWidth, type Component, type TUI, type ViewportTUI } from "@earendil-works/pi-tui";
 import { ruleText } from "../shared/autocomplete-widget.ts";
+import { BottomAlignedChat } from "../ui/chat-layout.ts";
 import { bindTutorFocus } from "./focus.ts";
 
 export function measureViewportHeight(tui: TUI): () => string[] {
@@ -68,7 +69,7 @@ export function splitTutor(tui: TUI, theme: Theme, tutor: Component) {
     }));
   }
   const [transcript, dock] = main instanceof VStack ? main.children : [];
-  const body = editor.isInputRule && main instanceof VStack && main.children.length === 2 && transcript instanceof ScrollView && dock instanceof VStack
+  const body = editor.isInputRule && main instanceof VStack && main.children.length === 2 && (transcript instanceof ScrollView || transcript instanceof BottomAlignedChat) && dock instanceof VStack
     ? new VStack([
       { component: framedViewport(transcript), basis: 0, grow: 1, shrink: 1, minSize: 1 },
       { component: framedDock(dock), shrink: 1, minSize: 1 },

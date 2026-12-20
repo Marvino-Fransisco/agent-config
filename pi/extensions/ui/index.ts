@@ -7,6 +7,7 @@ import { installContextFooter } from "./footer/context-footer.ts";
 import { installTopbar } from "./widget/topbar.ts";
 import { createRunStats, formatClock } from "./widget/run-stats.ts";
 import { registerContextCommand } from "./context.ts";
+import { alignChat } from "./chat-layout.ts";
 import { registerDashboard } from "./dashboard.ts";
 import { registerUsageCommand } from "./usage.ts";
 import { installImageFrame } from "./image-frame.ts";
@@ -30,6 +31,7 @@ export default function (pi: ExtensionAPI) {
 	let markerPreview: MarkerPreview | undefined;
 	let refreshTopbar: (() => void) | undefined;
 	let clockTimer: ReturnType<typeof setInterval> | undefined;
+	let restoreChat: (() => void) | undefined;
 	let removeSticky: (() => void) | undefined;
 	let blinkTimer: ReturnType<typeof setInterval> | undefined;
 	let runningTools = 0;
@@ -47,16 +49,16 @@ export default function (pi: ExtensionAPI) {
 		handler: async () => { await editor?.pickSlash(); },
 	});
 	pi.on("session_start", (_event, ctx) => {
-		if (ctx.mode !== "tui") {
+		if (ctx.mode === "tui") {
+			ctx.ui.setHiddenThinkingLabel("");
+			const theme = ctx.ui.theme;
+			setDotPainter((status, text) => status === "text" ? theme.fg("text", text) : theme.fg(status === "pending" ? "muted" : status, text));
+		} else {
 			removeImageFrame?.();
 			removeImageGallery?.();
 			removeUserImages?.();
 			removeAssistantDots?.();
 			removeImageFrame = removeImageGallery = removeUserImages = removeAssistantDots = undefined;
-		} else {
-			ctx.ui.setHiddenThinkingLabel("");
-			const theme = ctx.ui.theme;
-			setDotPainter((status, text) => status === "text" ? theme.fg("text", text) : theme.fg(status === "pending" ? "muted" : status, text));
 		}
 		ctx.ui.setEditorComponent((tui, theme, kb) => {
 			editor = new PipeCursorEditor({
@@ -77,6 +79,8 @@ export default function (pi: ExtensionAPI) {
 			markerPreview = ctx.mode === "tui" ? createMarkerPreview(tui, editor) : undefined;
 			if (clockTimer) clearInterval(clockTimer);
 			clockTimer = undefined;
+			restoreChat?.();
+			restoreChat = ctx.mode === "tui" ? alignChat(tui) : undefined;
 			removeSticky?.();
 			removeSticky = undefined;
 			if (ctx.mode === "tui") {
@@ -129,6 +133,8 @@ export default function (pi: ExtensionAPI) {
 		clockTimer = undefined;
 		removeSticky?.();
 		removeSticky = undefined;
+		restoreChat?.();
+		restoreChat = undefined;
 		forgetPrompts();
 		stopBlink();
 		runningTools = 0;
