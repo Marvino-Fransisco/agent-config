@@ -33,7 +33,13 @@ export function forgetPrompts() {
 
 type ScrollState = { scrollTop: number; isFollowingEnd?: boolean; scrollTo(row: number): void };
 type Box = { rect?: { x: number; y: number; width: number; height: number }; scrollView?: unknown; scrollContentLines?: readonly string[]; children?: Box[] };
-type ViewportHost = TUI & { mode?: string; currentLayout?: { root?: Box; primaryScrollView?: ScrollState }; requestViewRender?(): void };
+type SelectionEvent = { button: number; release: boolean; y: number };
+type ViewportHost = TUI & {
+	mode?: string;
+	currentLayout?: { root?: Box; primaryScrollView?: ScrollState };
+	requestViewRender?(): void;
+	handleSelectionMouseEvent?(event: SelectionEvent): void;
+};
 
 type PromptMatch = { row: number; text: string };
 type Lookup = { lines: readonly string[]; revision: number; top: number; matchRow: number; result?: PromptMatch };
@@ -84,8 +90,11 @@ export function createStickyPrompt(tui: TUI, theme: Theme) {
 	let target: { row: number; text: string; view: ScrollState } | undefined;
 	let current: string[] = [];
 	let previous: Lookup | undefined;
+	const select = host.handleSelectionMouseEvent;
+	let anchoringBelowHeader = false;
 	const options: OverlayOptions = { row: 0, col: 0, width: 1, nonCapturing: true };
 	options.visible = (width) => {
+		if (anchoringBelowHeader) return false;
 		update(width);
 		return current.length > 0;
 	};
@@ -124,5 +133,20 @@ export function createStickyPrompt(tui: TUI, theme: Theme) {
 
 	update(tui.terminal.columns);
 	const handle: OverlayHandle = tui.showOverlay(component, options);
-	return () => handle.hide();
+	if (!select) return () => handle.hide();
+	const selectThroughHeader = (event: SelectionEvent) => {
+		if (event.release || (event.button & 32) !== 0) return select.call(tui, event);
+		const bounds = handle.getBounds();
+		anchoringBelowHeader = bounds !== undefined && event.y >= bounds.row + bounds.height;
+		try {
+			select.call(tui, event);
+		} finally {
+			anchoringBelowHeader = false;
+		}
+	};
+	host.handleSelectionMouseEvent = selectThroughHeader;
+	return () => {
+		if (host.handleSelectionMouseEvent === selectThroughHeader) host.handleSelectionMouseEvent = select;
+		handle.hide();
+	};
 }
