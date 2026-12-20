@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { stripVTControlCharacters } from "node:util";
+import { visibleWidth } from "@earendil-works/pi-tui";
 import extension from "../extensions/task-memory/index.ts";
 import { registerContextCommand } from "../extensions/ui/context.ts";
 import memoryExtension from "../extensions/long-memory/index.ts";
@@ -97,7 +99,7 @@ function harness(mode: "tui" | "print") {
     return r as Result;
   };
   const call = (args: Record<string, unknown>) => tool!.execute("id", tool!.prepareArguments(args), undefined, undefined, ctx);
-  return { api: pi, emit, call, usage, settings, branch, cwd, terminal, notifications, git, messages, userMessages, events, ctx, widgetLines: () => widget!.render(120), command: (args: string) => command!.handler(args, ctx), panel: () => panel, focus: () => shortcut!.handler(ctx), isFocused: () => focused, visible: (width: number, height: number) => visible!(width, height) };
+  return { api: pi, emit, call, usage, settings, branch, cwd, terminal, notifications, git, messages, userMessages, events, ctx, widgetLines: (width = 120) => widget!.render(width), command: (args: string) => command!.handler(args, ctx), panel: () => panel, focus: () => shortcut!.handler(ctx), isFocused: () => focused, visible: (width: number, height: number) => visible!(width, height) };
 }
 
 test("task widget separates the abort and undo-send prompts from its status", async () => {
@@ -120,20 +122,27 @@ test("task widget separates the abort and undo-send prompts from its status", as
   assert.deepEqual(h.widgetLines(), [idle]);
 });
 
-test("long task steps leave run metrics and tips on separate rows", async () => {
+test("task text shrinks to keep run metrics inline and tips below", async () => {
   const h = harness("tui");
   await h.emit("session_start");
   const step = "Implement and verify tooltip edge alignment";
   await h.call({ action: "start", title: "Tooltip alignment and shared radius", goal: "G", steps: [step] });
   await h.call({ action: "step", id: 1, status: "doing" });
-  const stats = "(55s · ↑ 95.6k in · ↓ 956 out · 86% cached · $0.14)";
+  const stats = "(55s · ↑ 95.6k in · ↓ 956 out · 86% cached)";
   h.events.on("ui:status-lines", (request) => {
     request.suffix = " " + stats;
     request.lines.push("  ⎿ Tip: Run /prompt");
   });
-  const [status, ...details] = h.widgetLines();
-  assert.ok(status.endsWith(step));
-  assert.deepEqual(details, ["  " + stats, "  ⎿ Tip: Run /prompt"]);
+  const [status, ...details] = h.widgetLines(84);
+  assert.ok(status.includes("Tooltip"));
+  assert.ok(stripVTControlCharacters(status).endsWith("... · step 0/1 " + stats));
+  assert.equal(visibleWidth(status), 84);
+  assert.deepEqual(details, ["  ⎿ Tip: Run /prompt"]);
+  assert.ok(h.widgetLines(200)[0].endsWith("Tooltip alignment and shared radius · step 0/1 " + stats));
+  const narrow = h.widgetLines(36);
+  assert.equal(narrow.length, 2);
+  assert.ok(narrow[0].includes("step 0/1 (55s"));
+  assert.ok(narrow.every(line => visibleWidth(line) <= 36));
 });
 
 test("widget reflects task changes made outside this session", async () => {

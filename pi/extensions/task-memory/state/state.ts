@@ -316,13 +316,18 @@ export function renderHandoff(
   return L.join("\n");
 }
 
+export function stepProgress(task: Task | null): string {
+  if (!task?.steps.length) return "";
+  const closed = task.steps.filter((s) => s.status === "done" || s.status === "skipped").length;
+  return `step ${closed}/${task.steps.length}`;
+}
+
 export function statusLine(task: Task | null): string {
   if (!task) return "no active task";
-  const closed = task.steps.filter((s) => s.status === "done" || s.status === "skipped").length;
   const doing = task.steps.find((s) => s.status === "doing");
   const todo = task.steps.find((s) => s.status === "todo");
   const parts = [task.title];
-  if (task.steps.length) parts.push(`step ${closed}/${task.steps.length}`);
+  if (task.steps.length) parts.push(stepProgress(task));
   if (doing) parts.push(`doing: ${doing.text}`);
   else if (task.next) parts.push(`next: ${task.next}`);
   else if (todo) parts.push(`next: ${todo.text}`);

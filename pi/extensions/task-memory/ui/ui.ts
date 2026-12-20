@@ -3,7 +3,7 @@ import { truncateToWidth, visibleWidth, wrapTextWithAnsi, type TUI } from "@eare
 import { paintPendingMessage } from "../../shared/pending-message.ts";
 import { contextLevel, derivePhase, PHASE_ICON } from "../phase/phase.ts";
 import type { WidgetState } from "./ui.types.ts";
-import { statusLine } from "../state/state.ts";
+import { stepProgress } from "../state/state.ts";
 
 const BLUE = "\x1b[38;2;90;175;255m";
 const RESET = "\x1b[39m";
@@ -57,9 +57,12 @@ export function installWidget(
         const label = phase === "idle" ? theme.fg("muted", phase) : animatePhase(phase, frame);
         const head = `${icon} ${label}`;
         const extra = statusLines?.() ?? { lines: [] };
-        const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}`;
         const stats = extra.suffix ?? "";
-        const separateStats = stats && (task || visibleWidth(status + stats) > width);
+        const progress = stepProgress(task);
+        const counter = progress ? ` · ${progress}` : "";
+        const room = width - visibleWidth(head + counter + stats + " · ");
+        const title = room >= 3 ? " · " + truncateToWidth(task?.title ?? "no active task", room, "...") : "";
+        const summary = head + theme.fg("muted", title + counter);
         const lines: string[] = [];
         if (pendingMessage && width > 0) {
           const padding = width > 4 ? 1 : 0;
@@ -74,8 +77,7 @@ export function installWidget(
         }
         lines.push(...(renderAbortPrompt?.(width) ?? []));
         if (lines.length) lines.push("");
-        lines.push(truncateToWidth(separateStats ? status : status + stats, width, "…"));
-        if (separateStats) lines.push(truncateToWidth(`  ${stats.trimStart()}`, width, "…"));
+        lines.push(truncateToWidth(summary + stats, width, "…"));
         lines.push(...extra.lines.map((line) => truncateToWidth(theme.fg("muted", line), width, "…")));
         const lvl = contextLevel(percent, thresholds, baseline);
 
