@@ -23,7 +23,13 @@ test("sticky header shows the prompt above the viewport and clicking jumps to it
   const pad = "\x1b]133;A\x07   ";
   rememberPrompt([pad, " one"], "8 jam kelar ga nih?\nsecond line");
   rememberPrompt([pad, " two"], "next prompt");
-  const lines = [pad, " one", "x", "x", pad, " two", "y", "y", "y", "y"];
+  let reads = 0;
+  const lines = new Proxy([pad, " one", "x", "x", pad, " two", ...Array(1000).fill("y")], {
+    get(target, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
   let overlay: any;
   let options: any;
   const view = { scrollTop: 8, isFollowingEnd: true, scrollTo(row: number) { this.scrollTop = row; } };
@@ -37,7 +43,14 @@ test("sticky header shows the prompt above the viewport and clicking jumps to it
   createStickyPrompt(tui as never, theme as never);
   assert.equal(options.visible(60, 10), false);
   view.isFollowingEnd = false;
+  view.scrollTop = 950;
   assert.equal(options.visible(60, 10), true);
+  reads = 0;
+  view.scrollTop -= 3;
+  assert.equal(options.visible(60, 10), true);
+  view.scrollTop += 6;
+  assert.equal(options.visible(60, 10), true);
+  assert.ok(reads < 30, `nearby scrolls read ${reads} rows`);
   const shown = overlay.render(60).map((line: string) => stripVTControlCharacters(line));
   assert.equal(shown.length, 1);
   assert.match(shown[0], /^ ❯ next prompt +↑ click to jump $/);

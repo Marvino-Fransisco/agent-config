@@ -7,6 +7,7 @@ const BLUE = "\x1b[38;2;90;175;255m";
 const FG_RESET = "\x1b[39m";
 type Known = { text: string; offset: number };
 const prompts = new Map<string, Known>();
+let promptRevision = 0;
 const ZONES = /\x1b\]133;[ABC](?:\x07|\x1b\\)/g;
 
 export function promptKey(line: string) {
@@ -19,12 +20,14 @@ export function rememberPrompt(lines: readonly string[], text: unknown) {
 	if (offset < 0) return;
 	const key = promptKey(lines[offset]!);
 	if (!key) return;
+	promptRevision++;
 	prompts.delete(key);
 	prompts.set(key, { text, offset });
 	if (prompts.size > LIMIT) prompts.delete(prompts.keys().next().value!);
 }
 
 export function forgetPrompts() {
+	promptRevision++;
 	prompts.clear();
 }
 
@@ -32,14 +35,26 @@ type ScrollState = { scrollTop: number; isFollowingEnd?: boolean; scrollTo(row: 
 type Box = { rect?: { x: number; y: number; width: number; height: number }; scrollView?: unknown; scrollContentLines?: readonly string[]; children?: Box[] };
 type ViewportHost = TUI & { mode?: string; currentLayout?: { root?: Box; primaryScrollView?: ScrollState }; requestViewRender?(): void };
 
-export function findPromptAbove(lines: readonly string[], scrollTop: number, known: ReadonlyMap<string, Known> = prompts) {
+type PromptMatch = { row: number; text: string };
+type Lookup = { lines: readonly string[]; revision: number; top: number; matchRow: number; result?: PromptMatch };
+
+function lookupPrompt(lines: readonly string[], scrollTop: number, known: ReadonlyMap<string, Known>, previous?: Lookup): Lookup {
+	if (previous && (previous.lines !== lines || previous.revision !== promptRevision)) previous = undefined;
+	const lookup = { lines, revision: promptRevision, top: scrollTop };
 	for (let row = Math.min(scrollTop + 4, lines.length) - 1; row >= 0; row--) {
+		if (previous && row < previous.top && row >= previous.matchRow && (!previous.result || previous.result.row < scrollTop)) {
+			return { ...lookup, matchRow: previous.matchRow, result: previous.result };
+		}
 		const line = lines[row] ?? "";
 		const found = line ? known.get(promptKey(line)) : undefined;
 		const start = found ? row - found.offset : row;
-		if (found && start < scrollTop) return { row: Math.max(0, start), text: found.text };
+		if (found && start < scrollTop) return { ...lookup, matchRow: row, result: { row: Math.max(0, start), text: found.text } };
 	}
-	return undefined;
+	return { ...lookup, matchRow: -1 };
+}
+
+export function findPromptAbove(lines: readonly string[], scrollTop: number, known: ReadonlyMap<string, Known> = prompts) {
+	return lookupPrompt(lines, scrollTop, known).result;
 }
 
 export function stickyLine(text: string, width: number, theme: Pick<Theme, "fg" | "bg" | "bold">) {
@@ -68,6 +83,7 @@ export function createStickyPrompt(tui: TUI, theme: Theme) {
 	const host = tui as ViewportHost;
 	let target: { row: number; text: string; view: ScrollState } | undefined;
 	let current: string[] = [];
+	let previous: Lookup | undefined;
 	const options: OverlayOptions = { row: 0, col: 0, width: 1, nonCapturing: true };
 	options.visible = (width) => {
 		update(width);
@@ -76,7 +92,10 @@ export function createStickyPrompt(tui: TUI, theme: Theme) {
 
 	const update = (width: number) => {
 		const box = host.mode === "fullscreen" ? primaryBox(host) : undefined;
-		const found = box && box.view.isFollowingEnd === false ? findPromptAbove(box.lines, box.view.scrollTop) : undefined;
+		previous = box && box.view.isFollowingEnd === false
+			? lookupPrompt(box.lines, box.view.scrollTop, prompts, previous)
+			: undefined;
+		const found = previous?.result;
 		target = box && found ? { ...found, view: box.view } : undefined;
 		if (!box || !target) {
 			current = [];
