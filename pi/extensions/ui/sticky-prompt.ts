@@ -92,7 +92,7 @@ export function createStickyPrompt(tui: TUI, theme: Theme) {
 
 	const update = (width: number) => {
 		const box = host.mode === "fullscreen" ? primaryBox(host) : undefined;
-		previous = box && box.view.isFollowingEnd === false
+		previous = box && box.view.isFollowingEnd === false && box.view.scrollTop + box.rect.height < box.lines.length
 			? lookupPrompt(box.lines, box.view.scrollTop, prompts, previous)
 			: undefined;
 		const found = previous?.result;

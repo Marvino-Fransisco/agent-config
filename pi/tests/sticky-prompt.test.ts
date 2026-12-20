@@ -43,6 +43,12 @@ test("sticky header shows the prompt above the viewport and clicking jumps to it
   createStickyPrompt(tui as never, theme as never);
   assert.equal(options.visible(60, 10), false);
   view.isFollowingEnd = false;
+  view.scrollTop = lines.length - 5;
+  assert.equal(options.visible(60, 10), false);
+  assert.deepEqual(overlay.render(60), []);
+  assert.equal(overlay.handleMouse({ type: "click", button: "left" }), undefined);
+  view.scrollTop--;
+  assert.equal(options.visible(60, 10), true);
   view.scrollTop = 950;
   assert.equal(options.visible(60, 10), true);
   reads = 0;
