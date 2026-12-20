@@ -30,7 +30,7 @@ test("tracks a run from prompt to settle and feeds the task-memory status line",
 
   handlers.get("agent_start")!({});
   now += 61_000;
-  handlers.get("message_end")!({ message: { role: "assistant", usage: { input: 1_000, output: 12_300, cacheRead: 9_000, cacheWrite: 0, cost: { total: 0 } } } });
+  handlers.get("message_end")!({ message: { role: "assistant", usage: { input: 1_000, output: 12_300, cacheRead: 9_000, cacheWrite: 0, cost: { total: 0.29 } } } });
   handlers.get("message_end")!({ message: { role: "user", usage: { input: 99, output: 99 } } });
   assert.deepEqual(plain(), ["(1m 1s · ↑ 10k in · ↓ 12.3k out · 90% cached)", `  ⎿ Tip: ${TIPS[2]}`]);
 

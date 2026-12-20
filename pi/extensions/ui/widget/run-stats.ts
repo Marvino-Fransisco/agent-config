@@ -28,7 +28,7 @@ export const TIPS = [
 	"Click an image thumbnail in a tool result to enlarge it",
 ];
 
-export type RunUsage = { input: number; output: number; cacheRead: number; cacheWrite: number; cost: number };
+export type RunUsage = { input: number; output: number; cacheRead: number; cacheWrite: number };
 export type RunState = { startedAt: number; endedAt?: number; aborted: boolean; usage: RunUsage; tip: number };
 
 export function formatDuration(ms: number): string {
@@ -64,14 +64,13 @@ export function runStatsView(state: RunState | undefined, now: number, timeZone?
 		: [`${verb} ${elapsed}`, `${state.aborted ? "stopped" : "done"} ${formatClock(state.endedAt, timeZone)}`];
 	parts.push(`↑ ${formatTokens(input)} in`, `↓ ${formatTokens(usage.output)} out`);
 	if (usage.cacheRead > 0 && input > 0) parts.push(`${Math.round(usage.cacheRead / input * 100)}% cached`);
-	if (usage.cost > 0) parts.push(`$${usage.cost.toFixed(2)}`);
 	const summary = `${DIM}(${BLUE}${parts.join(`${DIM} · ${BLUE}`)}${DIM})${RESET}`;
 	if (state.endedAt !== undefined) return { summary };
 	const tip = TIPS[(state.tip + Math.floor((now - state.startedAt) / TIP_ROTATE_MS)) % TIPS.length];
 	return { summary, tip: `  ⎿ Tip: ${tip}` };
 }
 
-type AssistantUsage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } };
+type AssistantUsage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
 
 export function createRunStats(pi: ExtensionAPI, clock: () => number = Date.now, pickTip: () => number = () => Math.floor(Math.random() * TIPS.length), timeZone?: string) {
 	let state: RunState | undefined;
@@ -95,7 +94,7 @@ export function createRunStats(pi: ExtensionAPI, clock: () => number = Date.now,
 	});
 	pi.on("agent_start", () => {
 		if (state && state.endedAt === undefined) return;
-		state = { startedAt: clock(), aborted: false, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }, tip: pickTip() };
+		state = { startedAt: clock(), aborted: false, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, tip: pickTip() };
 		notify();
 	});
 	pi.on("message_end", (event) => {
@@ -106,7 +105,6 @@ export function createRunStats(pi: ExtensionAPI, clock: () => number = Date.now,
 		state.usage.output += u.output ?? 0;
 		state.usage.cacheRead += u.cacheRead ?? 0;
 		state.usage.cacheWrite += u.cacheWrite ?? 0;
-		state.usage.cost += u.cost?.total ?? 0;
 		if (message.stopReason === "aborted") state.aborted = true;
 		notify();
 	});
