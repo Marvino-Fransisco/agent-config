@@ -57,7 +57,9 @@ export function installWidget(
         const label = phase === "idle" ? theme.fg("muted", phase) : animatePhase(phase, frame);
         const head = `${icon} ${label}`;
         const extra = statusLines?.() ?? { lines: [] };
-        const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}${extra.suffix ?? ""}`;
+        const status = `${head}${theme.fg("muted", ` · ${statusLine(task)}`)}`;
+        const stats = extra.suffix ?? "";
+        const separateStats = stats && (task || visibleWidth(status + stats) > width);
         const lines: string[] = [];
         if (pendingMessage && width > 0) {
           const padding = width > 4 ? 1 : 0;
@@ -72,7 +74,8 @@ export function installWidget(
         }
         lines.push(...(renderAbortPrompt?.(width) ?? []));
         if (lines.length) lines.push("");
-        lines.push(truncateToWidth(status, width, "…"));
+        lines.push(truncateToWidth(separateStats ? status : status + stats, width, "…"));
+        if (separateStats) lines.push(truncateToWidth(`  ${stats.trimStart()}`, width, "…"));
         lines.push(...extra.lines.map((line) => truncateToWidth(theme.fg("muted", line), width, "…")));
         const lvl = contextLevel(percent, thresholds, baseline);
 

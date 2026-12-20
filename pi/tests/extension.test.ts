@@ -120,6 +120,22 @@ test("task widget separates the abort and undo-send prompts from its status", as
   assert.deepEqual(h.widgetLines(), [idle]);
 });
 
+test("long task steps leave run metrics and tips on separate rows", async () => {
+  const h = harness("tui");
+  await h.emit("session_start");
+  const step = "Implement and verify tooltip edge alignment";
+  await h.call({ action: "start", title: "Tooltip alignment and shared radius", goal: "G", steps: [step] });
+  await h.call({ action: "step", id: 1, status: "doing" });
+  const stats = "(55s · ↑ 95.6k in · ↓ 956 out · 86% cached · $0.14)";
+  h.events.on("ui:status-lines", (request) => {
+    request.suffix = " " + stats;
+    request.lines.push("  ⎿ Tip: Run /prompt");
+  });
+  const [status, ...details] = h.widgetLines();
+  assert.ok(status.endsWith(step));
+  assert.deepEqual(details, ["  " + stats, "  ⎿ Tip: Run /prompt"]);
+});
+
 test("widget reflects task changes made outside this session", async () => {
   const h = harness("tui");
   await h.emit("session_start");
