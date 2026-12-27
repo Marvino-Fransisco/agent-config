@@ -13,6 +13,7 @@ export const TIPS = [
 	"Press / inside the jobs panel to search logs, typos and related words included",
 	"Run /tutor for a read-only side chat; Shift+Tab switches between Tutor and Main",
 	"Press Shift+↑ or Shift+↓ to change the thinking level",
+	"Press Ctrl+Shift+↑ or Ctrl+Shift+↓ to jump between prompts in fullscreen",
 	"Run /prompt to see the last message you sent from Main",
 	"Run /task to see the active task; Ctrl+Alt+T focuses its notes for scrolling",
 	"Run /context to see what is filling the context window",

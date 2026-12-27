@@ -3,6 +3,10 @@ import { stripVTControlCharacters } from "node:util";
 import assert from "node:assert/strict";
 import { createRunStats, formatDuration, formatTokens, TIPS } from "../extensions/ui/widget/run-stats.ts";
 
+test("tips include fullscreen prompt navigation", () => {
+  assert.ok(TIPS.some(tip => /Ctrl\+Shift\+↑.*Ctrl\+Shift\+↓.*prompts.*fullscreen/.test(tip)));
+});
+
 test("formats durations and token counts", () => {
   assert.equal(formatDuration(5_400), "5s");
   assert.equal(formatDuration(121_000), "2m 1s");

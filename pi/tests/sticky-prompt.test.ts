@@ -78,6 +78,22 @@ test("sticky header shows the prompt above the viewport and clicking jumps to it
   assert.deepEqual(overlay.render(60), []);
 });
 
+test("sticky header stays hidden when Pi lacks a usable scroll target", () => {
+  forgetPrompts();
+  rememberPrompt(["hello"], "hello");
+  const view = { scrollTop: 1, isFollowingEnd: false };
+  const tui = {
+    mode: "fullscreen",
+    terminal: { columns: 60 },
+    currentLayout: { primaryScrollView: view, root: { scrollView: view, rect: { x: 0, y: 0, width: 60, height: 1 }, scrollContentLines: ["hello", "a", "b"] } },
+    showOverlay(_: unknown, options: any) {
+      assert.equal(options.visible(60), false);
+      return { hide() {} };
+    },
+  };
+  createStickyPrompt(tui as never, theme as never)();
+});
+
 test("prompt keys ignore zones, colours, padding and the chevron", async () => {
   const { promptKey } = await import("../extensions/ui/sticky-prompt.ts");
   assert.equal(promptKey("\x1b]133;A\x07\x1b[44m ❯ \x1b[37mhello there  \x1b[49m"), "hello there");
