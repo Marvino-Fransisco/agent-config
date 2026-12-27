@@ -11,7 +11,7 @@ import { alignChat } from "./chat-layout.ts";
 import { registerDashboard } from "./dashboard.ts";
 import { registerUsageCommand } from "./usage.ts";
 import { installImageFrame } from "./image-frame.ts";
-import { installImageGallery } from "./image-gallery.ts";
+import { installImageGallery } from "./compat/image-gallery.ts";
 import { installUserMessageImages } from "./user-message-images.ts";
 import { registerBashCall } from "./bash-call.ts";
 import { createStickyPrompt, forgetPrompts } from "./sticky-prompt.ts";

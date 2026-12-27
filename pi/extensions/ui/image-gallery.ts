@@ -1,8 +1,7 @@
 import {
-  allocateImageId, getCapabilities, getCellDimensions, renderImage, Spacer,
-  type Component, type Image, type TuiMouseEvent, type TuiMouseEventResult,
+  allocateImageId, getCellDimensions, renderImage,
+  type Component, type TuiMouseEvent, type TuiMouseEventResult,
 } from "@earendil-works/pi-tui";
-import { DOT_WIDTH, withDot } from "./message-dots.ts";
 import { createBitmap, decodePng, drawScaled, encodePng, fillRect, fitRect, strokeRect, type Bitmap, type Rect, type Rgba } from "./png.ts";
 
 const THUMB_COLUMNS = 24;
@@ -33,17 +32,6 @@ function decodeCached(png: string) {
   decoded.set(png, bitmap);
   if (decoded.size > 16) decoded.delete(decoded.keys().next().value!);
   return bitmap ?? undefined;
-}
-
-function field(image: Image, key: "base64Data" | "mimeType" | "pngData") {
-  const value: unknown = Object.getOwnPropertyDescriptor(image, key)?.value;
-  return typeof value === "string" ? value : undefined;
-}
-
-function pngOf(image: Image) {
-  if (field(image, "mimeType") === "image/png") return field(image, "base64Data");
-  if (!field(image, "pngData")) image.render(THUMB_COLUMNS + 2);
-  return field(image, "pngData");
 }
 
 function rowsFor(bitmap: Bitmap, columns: number, min: number, max: number) {
@@ -82,16 +70,18 @@ export function renderThumbnail(bitmap: Bitmap, columns: number, maxRows: number
   return placeCanvas(columns, rows, [{ bitmap, rect: { x: 0, y: 0, width: columns, height: rows }, border, thickness: 1, backdrop: true }]);
 }
 
+type GalleryImage = { component: Component; data?: string; png(): string | undefined };
+
 export class ImageGallery implements Component {
-  private images: Image[] = [];
-  private sources: string[] = [];
+  private images: GalleryImage[] = [];
+  private sources: (string | Component)[] = [];
   private expanded = false;
   private selected = 0;
   private frames = new Map<string, Frame>();
   private regions: Region[] = [];
 
-  setImages(images: Image[]) {
-    const sources = images.map((image) => field(image, "base64Data") ?? "");
+  setImages(images: GalleryImage[]) {
+    const sources = images.map((image) => image.data ?? image.component);
     const changed = sources.length !== this.sources.length || sources.some((source, index) => source !== this.sources[index]);
     this.images = images;
     if (!changed) return;
@@ -106,7 +96,7 @@ export class ImageGallery implements Component {
 
   invalidate() {
     this.frames.clear();
-    for (const image of this.images) image.invalidate();
+    for (const image of this.images) image.component.invalidate();
   }
 
   render(width: number): string[] {
@@ -143,7 +133,7 @@ export class ImageGallery implements Component {
     const lines: string[] = [];
     this.images.forEach((image, index) => {
       if (index > 0) lines.push("");
-      lines.push(...image.render(width));
+      lines.push(...image.component.render(width));
     });
     return { lines, regions: [] };
   }
@@ -151,7 +141,7 @@ export class ImageGallery implements Component {
   private compose(width: number, terminalRows: number): Frame | undefined {
     const bitmaps: Bitmap[] = [];
     for (const image of this.images) {
-      const png = pngOf(image);
+      const png = image.png();
       const bitmap = png ? decodeCached(png) : undefined;
       if (!bitmap) return;
       bitmaps.push(bitmap);
@@ -218,111 +208,4 @@ export class ImageGallery implements Component {
     const hint = `${this.selected + 1}/${bitmaps.length} · click a thumbnail to switch · click the image to collapse`;
     return { lines: [...placed, " ".repeat(INDENT) + dim(hint.slice(0, Math.max(0, available)))], regions };
   }
-}
-
-type Padded = Partial<Component> & { paddingY?: number };
-
-export function flattenPadding(component: Padded | undefined, paddingY = 0) {
-  if (!component || typeof component.paddingY !== "number" || component.paddingY === paddingY) return;
-  component.paddingY = paddingY;
-  component.invalidate?.();
-}
-
-type ToolInternals = Component & {
-  children: Component[];
-  imageComponents: Component[];
-  imageSpacers: Component[];
-  selfRenderHeight?: number;
-  contentBox?: Padded & { setBgFn?(fn?: (text: string) => string): void; setPaddingX?(padding: number): void };
-  contentText?: Padded & { paddingX?: number; setCustomBgFn?(fn?: (text: string) => string): void };
-  isPartial?: boolean;
-  expanded?: boolean;
-  result?: { isError?: boolean };
-  render(width: number): string[];
-  addChild(component: Component): void;
-  removeChild(component: Component): void;
-  updateDisplay(): void;
-  hasRendererDefinition?(): boolean;
-  getRenderShell?(): string;
-  handleMouse?(event: TuiMouseEvent): TuiMouseEventResult | undefined;
-};
-type GalleryState = { gallery: ImageGallery; spacer: Spacer; images: Component[]; spacers: Component[] };
-type Patched = Pick<ToolInternals, "updateDisplay" | "handleMouse" | "render">;
-type ToolPrototype = Patched & { [galleryMark]?: Patched };
-
-const galleryMark = Symbol.for("agent-config/image-gallery");
-const states = new WeakMap<object, GalleryState>();
-
-export function galleryOf(component: Component) {
-  return states.get(component)?.gallery;
-}
-
-export function installImageGallery(target: { prototype: object }) {
-  const proto = target.prototype as ToolPrototype;
-  const previous = proto[galleryMark];
-  if (previous) Object.assign(proto, previous);
-  const { updateDisplay, handleMouse, render } = proto;
-  const patchedUpdate = function (this: ToolInternals) {
-    const state = states.get(this);
-    if (state) {
-      this.removeChild(state.gallery);
-      this.removeChild(state.spacer);
-      this.imageComponents = state.images;
-      this.imageSpacers = state.spacers;
-    }
-    const plain = !this.expanded;
-    flattenPadding(this.contentBox, plain ? 0 : 1);
-    flattenPadding(this.contentText, plain ? 0 : 1);
-    updateDisplay.call(this);
-    if (plain) {
-      this.contentBox?.setBgFn?.(undefined);
-      this.contentBox?.setPaddingX?.(0);
-      this.contentText?.setCustomBgFn?.(undefined);
-      if (this.contentText && this.contentText.paddingX !== 0) {
-        this.contentText.paddingX = 0;
-        this.contentText.invalidate?.();
-      }
-    }
-    if (getCapabilities().images !== "kitty" || this.imageComponents.length === 0) {
-      states.delete(this);
-      return;
-    }
-    const next = state ?? { gallery: new ImageGallery(), spacer: new Spacer(1), images: [], spacers: [] };
-    next.images = this.imageComponents;
-    next.spacers = this.imageSpacers;
-    for (const component of [...next.images, ...next.spacers]) this.removeChild(component);
-    next.gallery.setImages(next.images as Image[]);
-    this.addChild(next.spacer);
-    this.addChild(next.gallery);
-    this.imageComponents = [next.gallery];
-    this.imageSpacers = [next.spacer];
-    states.set(this, next);
-  };
-  const patchedRender = function (this: ToolInternals, width: number) {
-    if (width <= DOT_WIDTH + 1) return render.call(this, width);
-    const status = this.isPartial ? "pending" : this.result?.isError ? "error" : "success";
-    return withDot(render.call(this, width - DOT_WIDTH), status);
-  };
-  const patchedMouse = function (this: ToolInternals, raw: TuiMouseEvent) {
-    const event = { ...raw, x: raw.x - DOT_WIDTH, width: raw.width - DOT_WIDTH };
-    if (event.x < 0) return undefined;
-    const state = states.get(this);
-    if (state && this.hasRendererDefinition?.() && this.getRenderShell?.() === "self") {
-      const content = this.selfRenderHeight ?? 0;
-      const start = (content > 0 ? content + 1 : 0) + 1;
-      if (event.y >= start) return state.gallery.handleMouse({ ...event, y: event.y - start, height: Math.max(0, event.height - start) });
-    }
-    return handleMouse?.call(this, event);
-  };
-  proto.updateDisplay = patchedUpdate;
-  proto.handleMouse = patchedMouse;
-  proto.render = patchedRender;
-  proto[galleryMark] = { updateDisplay, handleMouse, render };
-  return () => {
-    if (proto.updateDisplay !== patchedUpdate) return;
-    proto.updateDisplay = updateDisplay;
-    proto.handleMouse = handleMouse;
-    proto.render = render;
-    delete proto[galleryMark];
-  };
 }

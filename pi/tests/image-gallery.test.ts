@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Container, getCapabilities, getCellDimensions, Image, setCapabilities, setCellDimensions, Spacer, type Component, type TuiMouseEvent } from "@earendil-works/pi-tui";
-import { galleryOf, installImageGallery } from "../extensions/ui/image-gallery.ts";
+import { galleryOf, installImageGallery } from "../extensions/ui/compat/image-gallery.ts";
 import { createBitmap, decodePng, drawScaled, encodePng, fillRect } from "../extensions/ui/png.ts";
 
 function solidPng(width: number, height: number, color: [number, number, number, number]) {
@@ -92,6 +92,41 @@ test("png encode/decode round-trips and box-scales with alpha weighting", () => 
   drawScaled(half, bitmap, { x: 0, y: 0, width: 1, height: 1 });
   assert.deepEqual([...half.pixels], [200, 100, 50, 128]);
   assert.equal(decodePng("bm90IGEgcG5n"), undefined);
+});
+
+test("tool gallery uses result image blocks even when Pi hides Image fields", () => {
+  class OpaqueTool extends FakeTool {
+    get result() { return { content: this.images.map(source => ({ type: "image", ...source })) }; }
+    updateDisplay() {
+      super.updateDisplay();
+      this.imageComponents = this.imageComponents.map(component => {
+        this.removeChild(component);
+        const opaque = { render: () => ["native"], invalidate() {} };
+        this.addChild(opaque);
+        return opaque;
+      });
+    }
+  }
+  withKitty(() => {
+    const remove = installImageGallery(OpaqueTool);
+    try {
+      const tool = new OpaqueTool(sources);
+      assert.equal(tool.render(120).filter(line => kittyStarts(line)).length, 1);
+    } finally {
+      remove();
+    }
+  });
+});
+
+test("unsupported tool prototypes are left untouched", () => {
+  class FutureTool { render() { return ["native"]; } }
+  const original = FutureTool.prototype.render;
+  const remove = installImageGallery(FutureTool);
+  try {
+    assert.equal(FutureTool.prototype.render, original);
+  } finally {
+    remove();
+  }
 });
 
 test("tool images render as one horizontal thumbnail strip with a single Kitty placement per line", () => {
@@ -231,9 +266,26 @@ test("user messages with attached images show a clickable thumbnail strip under 
   });
 });
 
+test("user messages reserve space for the chevron when Markdown lacks a padding setter", async () => {
+  const { installUserMessageImages } = await import("../extensions/ui/user-message-images.ts");
+  class Mode { addMessageToChat() {} }
+  class Message {
+    children = [{ paddingX: 1, invalidate() {} }];
+    render(_width: number) { return [" ".repeat(this.children[0].paddingX) + "hello"]; }
+  }
+  const remove = installUserMessageImages(Mode, Message);
+  try {
+    const message = new Message();
+    message.render(60);
+    assert.equal(message.children[0].paddingX, 3);
+  } finally {
+    remove();
+  }
+});
+
 test("flattenPadding removes vertical padding from real pi-tui boxes", async () => {
   const { Box, Text } = await import("@earendil-works/pi-tui");
-  const { flattenPadding } = await import("../extensions/ui/image-gallery.ts");
+  const { flattenPadding } = await import("../extensions/ui/compat/image-gallery.ts");
   const box = new Box(1, 1);
   box.addChild(new Text("hello", 0, 0));
   assert.equal(box.render(20).length, 3);

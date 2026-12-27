@@ -3,7 +3,7 @@ import { stripVTControlCharacters } from "node:util";
 import assert from "node:assert/strict";
 import { Box, Text } from "@earendil-works/pi-tui";
 import { installAssistantDots, setDotPainter, withDot } from "../extensions/ui/message-dots.ts";
-import { installImageGallery } from "../extensions/ui/image-gallery.ts";
+import { installImageGallery } from "../extensions/ui/compat/image-gallery.ts";
 
 setDotPainter((status, text) => `<${status}>${text}`);
 
@@ -51,9 +51,9 @@ test("collapsed tools drop background and vertical padding; expanded tools keep 
     tool.updateDisplay();
     const open = tool.render(20);
     assert.equal(open.length, 3);
-    assert.match(open[0], /^ {2}\x1b\[44m {18}/);
-    assert.match(open[1], /^<error>⏺ \x1b\[44m bash ls/);
-    assert.match(open[2], /^ {2}\x1b\[44m {18}/);
+    assert.ok(open[0].startsWith("  \x1b[44m" + " ".repeat(18)));
+    assert.ok(open[1].startsWith("<error>⏺ \x1b[44m bash ls"));
+    assert.ok(open[2].startsWith("  \x1b[44m" + " ".repeat(18)));
   } finally {
     remove();
   }
@@ -70,7 +70,7 @@ test("assistant text drops Pi's left pad so it lines up with tool commands", () 
   class Assistant {
     outputPad = 1;
     setOutputPad(padding: number) { this.outputPad = padding; }
-    render() { return [`${" ".repeat(this.outputPad)}answer`]; }
+    render(_width: number) { return [`${" ".repeat(this.outputPad)}answer`]; }
   }
   const remove = installAssistantDots(Assistant);
   try {

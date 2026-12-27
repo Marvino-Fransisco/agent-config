@@ -1,5 +1,6 @@
 import { getCapabilities, Image, type Component, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
-import { flattenPadding, ImageGallery } from "./image-gallery.ts";
+import { flattenPadding, gallerySource } from "./compat/image-gallery.ts";
+import { ImageGallery } from "./image-gallery.ts";
 import { withChevron } from "./message-dots.ts";
 import { rememberPrompt } from "./sticky-prompt.ts";
 
@@ -47,6 +48,7 @@ export function installUserMessageImages(host: { prototype: object }, message: M
   }
   const { addMessageToChat } = hostProto;
   const { render, handleMouse } = messageProto;
+  if (typeof addMessageToChat !== "function" || typeof render !== "function") return () => {};
   const isMessage = (component: Component | undefined): component is Component =>
     component !== undefined && Object.getPrototypeOf(component) === message.prototype;
   const patchedAdd: HostPrototype["addMessageToChat"] = function (entry, options) {
@@ -56,15 +58,16 @@ export function installUserMessageImages(host: { prototype: object }, message: M
     const last = this.chatContainer?.children?.at(-1);
     if (!isMessage(last) || attached.has(last)) return;
     const gallery = new ImageGallery();
-    gallery.setImages(blocks.map((block) => new Image(block.data, block.mimeType, plain)));
+    gallery.setImages(blocks.map((block) => gallerySource(new Image(block.data, block.mimeType, plain), block)));
     attached.set(last, { gallery, textHeight: 0 });
   };
   const patchedRender: MessagePrototype["render"] = function (width) {
-    const self = this as { children?: (Component & { paddingX?: number })[]; outputPad?: number };
+    const self = this as { children?: (Component & { paddingX?: number; setPaddingX?(padding: number): void })[]; outputPad?: number };
     const body = self.children?.[0];
     const pad = self.outputPad ?? 1;
     flattenPadding(body);
-    if (body && typeof body.paddingX === "number" && body.paddingX !== pad + 2) {
+    if (body?.setPaddingX) body.setPaddingX(pad + 2);
+    else if (body && typeof body.paddingX === "number" && body.paddingX !== pad + 2) {
       body.paddingX = pad + 2;
       body.invalidate();
     }

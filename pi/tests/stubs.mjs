@@ -32,6 +32,7 @@ export class CustomEditor {
 }
 
 export class ToolExecutionComponent {
+  render() { return []; }
   updateDisplay() {}
 }
 
