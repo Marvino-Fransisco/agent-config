@@ -7,6 +7,7 @@ import * as path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import extension from "../extensions/task-memory/index.ts";
+import { createRunStats } from "../extensions/ui/widget/run-stats.ts";
 import { registerContextCommand } from "../extensions/ui/context.ts";
 import memoryExtension from "../extensions/long-memory/index.ts";
 
@@ -258,6 +259,32 @@ test("context command opens its own panel and replaces task", async () => {
   h.panel()!.handleInput("escape");
   assert.equal(h.panel(), undefined);
   await h.emit("session_shutdown");
+});
+
+test("image prompts show preparation and waiting before normal task phases on one clock", async () => {
+  const h = harness("tui");
+  let now = 0;
+  const stats = createRunStats(h.api as never, () => now, () => 0);
+  await h.emit("session_start");
+  const row = () => stripVTControlCharacters(h.widgetLines()[0]);
+  await h.emit("before_agent_start", { messageType: "user", images: Array(6).fill({ type: "image" }) });
+  now = 3000;
+  assert.match(row(), /preparing 6 images · no active task \(3s\)/);
+  assert.match(h.widgetLines()[1], /Tip:/);
+  assert.match(stripVTControlCharacters(stats.lines(120)[0]), /preparing 6 images \(3s\)/);
+  await h.emit("agent_start");
+  now = 7000;
+  await h.emit("message_update", { assistantMessageEvent: { type: "start" } });
+  assert.match(row(), /waiting for response · no active task \(7s\)/);
+  await h.emit("message_update", { assistantMessageEvent: { type: "text_delta", delta: "ok" } });
+  assert.match(row(), /thinking · no active task \(7s · ↑ 0 in/);
+  now = 10000;
+  await h.emit("agent_settled");
+  assert.match(row(), /idle .*Done in 10s/);
+  await h.emit("before_agent_start", { messageType: "user", images: [{}] });
+  assert.match(row(), /preparing 1 image ·/);
+  await h.emit("session_shutdown");
+  assert.deepEqual(stats.lines(120), []);
 });
 
 test("task phase row does not show the model", async () => {

@@ -30,7 +30,7 @@ export const TIPS = [
 ];
 
 export type RunUsage = { input: number; output: number; cacheRead: number; cacheWrite: number };
-export type RunState = { startedAt: number; endedAt?: number; aborted: boolean; usage: RunUsage; tip: number };
+export type RunState = { startedAt: number; startup?: number | "waiting"; endedAt?: number; aborted: boolean; usage: RunUsage; tip: number };
 
 export function formatDuration(ms: number): string {
 	const total = Math.max(0, Math.floor(ms / 1000));
@@ -52,7 +52,7 @@ export function formatClock(ms: number, timeZone?: string): string {
 	return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone }).format(new Date(ms));
 }
 
-export type RunStatsView = { summary?: string; tip?: string };
+export type RunStatsView = { phaseLabel?: string; summary?: string; tip?: string };
 
 export function runStatsView(state: RunState | undefined, now: number, timeZone?: string): RunStatsView {
 	if (!state) return {};
@@ -63,12 +63,15 @@ export function runStatsView(state: RunState | undefined, now: number, timeZone?
 	const parts = state.endedAt === undefined
 		? [elapsed]
 		: [`${verb} ${elapsed}`, `${state.aborted ? "stopped" : "done"} ${formatClock(state.endedAt, timeZone)}`];
-	parts.push(`↑ ${formatTokens(input)} in`, `↓ ${formatTokens(usage.output)} out`);
+	let phaseLabel: string | undefined;
+	if (state.startup === "waiting") phaseLabel = "waiting for response";
+	else if (state.startup) phaseLabel = `preparing ${state.startup} image${state.startup === 1 ? "" : "s"}`;
+	if (!phaseLabel) parts.push(`↑ ${formatTokens(input)} in`, `↓ ${formatTokens(usage.output)} out`);
 	if (usage.cacheRead > 0 && input > 0) parts.push(`${Math.round(usage.cacheRead / input * 100)}% cached`);
 	const summary = `${DIM}(${BLUE}${parts.join(`${DIM} · ${BLUE}`)}${DIM})${RESET}`;
 	if (state.endedAt !== undefined) return { summary };
 	const tip = TIPS[(state.tip + Math.floor((now - state.startedAt) / TIP_ROTATE_MS)) % TIPS.length];
-	return { summary, tip: `  ⎿ Tip: ${tip}` };
+	return { phaseLabel, summary, tip: `  ⎿ Tip: ${tip}` };
 }
 
 type AssistantUsage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
@@ -82,25 +85,42 @@ export function createRunStats(pi: ExtensionAPI, clock: () => number = Date.now,
 	};
 	const view = () => runStatsView(state, clock(), timeZone);
 	const lines = (width: number, muted: (text: string) => string = (text) => text) => {
-		const { summary, tip } = view();
+		const { phaseLabel, summary, tip } = view();
 		if (width <= 0) return [];
-		return [summary, tip === undefined ? undefined : muted(tip)].filter((line): line is string => line !== undefined).map((line) => truncateToWidth(line, width, "…"));
+		return [phaseLabel ? `${phaseLabel} ${summary}` : summary, tip === undefined ? undefined : muted(tip)].filter((line): line is string => line !== undefined).map((line) => truncateToWidth(line, width, "…"));
 	};
 
 	pi.events?.on("ui:status-lines", (data) => {
-		const request = data as { suffix?: string; lines: string[] };
-		const { summary, tip } = view();
+		const request = data as { phaseLabel?: string; suffix?: string; lines: string[] };
+		const { phaseLabel, summary, tip } = view();
+		if (phaseLabel) request.phaseLabel = phaseLabel;
 		if (summary) request.suffix = ` ${summary}`;
 		if (tip) request.lines.push(tip);
 	});
+	const start = (images?: number) => {
+		state = { startedAt: clock(), startup: images, aborted: false, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, tip: pickTip() };
+		notify();
+	};
+	pi.on("before_agent_start", (event) => {
+		if (typeof state?.startup === "number") state = undefined;
+		if (event.messageType !== "user" || !event.images?.length || (state && state.endedAt === undefined)) return;
+		start(event.images.length);
+	});
 	pi.on("agent_start", () => {
-		if (state && state.endedAt === undefined) return;
-		state = { startedAt: clock(), aborted: false, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, tip: pickTip() };
+		if (!state || state.endedAt !== undefined) return start();
+		if (typeof state.startup !== "number") return;
+		state.startup = "waiting";
+		notify();
+	});
+	pi.on("message_update", ({ assistantMessageEvent }) => {
+		if (state?.startup !== "waiting" || assistantMessageEvent.type === "start") return;
+		state.startup = undefined;
 		notify();
 	});
 	pi.on("message_end", (event) => {
 		const message = (event as { message?: { role?: string; usage?: AssistantUsage; stopReason?: string } }).message;
 		if (!state || state.endedAt !== undefined || message?.role !== "assistant" || !message.usage) return;
+		state.startup = undefined;
 		const u = message.usage;
 		state.usage.input += u.input ?? 0;
 		state.usage.output += u.output ?? 0;
@@ -109,8 +129,10 @@ export function createRunStats(pi: ExtensionAPI, clock: () => number = Date.now,
 		if (message.stopReason === "aborted") state.aborted = true;
 		notify();
 	});
-	pi.on("agent_settled", () => {
+	pi.on("agent_settled", (event) => {
 		if (!state || state.endedAt !== undefined) return;
+		state.startup = undefined;
+		if (event.aborted) state.aborted = true;
 		state.endedAt = clock();
 		notify();
 	});
@@ -122,7 +144,13 @@ export function createRunStats(pi: ExtensionAPI, clock: () => number = Date.now,
 		install(ctx: ExtensionContext) {
 			state = undefined;
 			ctx.ui.setWidget("run-stats", (tui, theme) => {
-				const timer = setInterval(() => { if (state && state.endedAt === undefined) tui.requestRender(); }, TICK_MS);
+				const timer = setInterval(() => {
+					if (!state || state.endedAt !== undefined) return;
+					if (typeof state.startup === "number" && ctx.isIdle()) {
+						state = undefined;
+						notify();
+					} else tui.requestRender();
+				}, TICK_MS);
 				timer.unref?.();
 				changed = () => tui.requestRender();
 				return {

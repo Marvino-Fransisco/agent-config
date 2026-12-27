@@ -16,6 +16,33 @@ test("formats durations and token counts", () => {
   assert.equal(formatTokens(2_000_000), "2M");
 });
 
+test("failed preparation clears on idle and an aborted wait does not count as done", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const handlers = new Map<string, (event: unknown) => void>();
+  const stats = createRunStats({ on: handlers.set.bind(handlers) } as never, () => 0);
+  let idle = false;
+  stats.install({
+    isIdle: () => idle,
+    ui: { setWidget(_: string, factory: (tui: unknown) => { dispose(): void }) {
+      const widget = factory({ requestRender() {} });
+      t.after(() => widget.dispose());
+    } },
+  } as never);
+  const imagePrompt = { messageType: "user", images: [{}] };
+  handlers.get("before_agent_start")!(imagePrompt);
+  t.mock.timers.tick(1000);
+  assert.equal(stats.view().phaseLabel, "preparing 1 image");
+  idle = true;
+  t.mock.timers.tick(1000);
+  assert.deepEqual(stats.lines(120), []);
+  idle = false;
+  handlers.get("before_agent_start")!(imagePrompt);
+  handlers.get("agent_start")!({});
+  handlers.get("agent_settled")!({ aborted: true });
+  assert.match(stats.lines(120)[0], /Stopped after/);
+  assert.equal(stats.view().phaseLabel, undefined);
+});
+
 test("tracks a run from prompt to settle and feeds the task-memory status line", () => {
   const handlers = new Map<string, (event: unknown) => void>();
   const listeners = new Map<string, (data: unknown) => void>();

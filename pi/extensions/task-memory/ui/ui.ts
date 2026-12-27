@@ -29,8 +29,8 @@ export function installWidget(
     let frame = 0;
     let timer: ReturnType<typeof setInterval> | undefined;
     const refresh = () => {
-      const { phase } = getState();
-      const active = phase.running || phase.compacting || phase.resuming;
+      const { phase, statusLines } = getState();
+      const active = phase.running || phase.compacting || phase.resuming || Boolean(statusLines?.().phaseLabel);
       if (active && !timer) {
         timer = setInterval(() => { frame++; tui.requestRender(); }, TICK_MS);
         timer.unref();
@@ -52,11 +52,12 @@ export function installWidget(
           stepDoing: task?.steps.some((s) => s.status === "doing") ?? false,
         });
 
-        const active = input.running || input.compacting || input.resuming;
-        const icon = `${BLUE}${active ? STARS[frame % STARS.length] : PHASE_ICON[phase]}${RESET}`;
-        const label = phase === "idle" ? theme.fg("muted", phase) : animatePhase(phase, frame);
-        const head = `${icon} ${label}`;
         const extra = statusLines?.() ?? { lines: [] };
+        const phaseLabel = input.compacting || input.handoff || input.resuming ? undefined : extra.phaseLabel;
+        const active = input.running || input.compacting || input.resuming || Boolean(phaseLabel);
+        const icon = `${BLUE}${active ? STARS[frame % STARS.length] : PHASE_ICON[phase]}${RESET}`;
+        const label = !phaseLabel && phase === "idle" ? theme.fg("muted", phase) : animatePhase(phaseLabel ?? phase, frame);
+        const head = `${icon} ${label}`;
         const stats = extra.suffix ?? "";
         const progress = stepProgress(task);
         const counter = progress ? ` · ${progress}` : "";

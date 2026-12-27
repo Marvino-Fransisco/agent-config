@@ -351,7 +351,7 @@ export default function (pi: ExtensionAPI) {
       percent: ctxRef ? framePct(ctxRef) : null,
       thresholds: th, baseline, pendingMessage, pendingIndicator, renderAbortPrompt,
       statusLines: () => {
-        const request: { suffix?: string; lines: string[] } = { lines: [] };
+        const request: { phaseLabel?: string; suffix?: string; lines: string[] } = { lines: [] };
         pi.events?.emit("ui:status-lines", request);
         return request;
       },
