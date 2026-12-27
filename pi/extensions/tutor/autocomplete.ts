@@ -29,7 +29,7 @@ export function tutorAutocomplete(root: string, commands: SlashCommand[], onErro
         const result = await native.getSuggestions(lines, cursorLine, cursorCol, options);
         if (!result || !result.prefix.startsWith("@") || options.signal.aborted) return null;
         const allowed = await Promise.all(result.items.map(({ description }) => allowedPath(root, description)));
-        const items = result.items.filter((_, i) => allowed[i]);
+        const items = result.items.filter((_, i) => allowed[i]).map(item => ({ ...item, trigger: undefined }));
         return items.length && !options.signal.aborted ? { ...result, items } : null;
       } catch (error) {
         if (!options.signal.aborted) onError(error);
