@@ -6,9 +6,7 @@ set -eu
 status=0
 unlink_owned() {
   if [ -L "$2" ] && [ "$(readlink -n "$2" && printf '.')" = "$1." ]; then
-    if [ "$1" = "$repo/extensions/shared" ] && [ -e "$agent_dir/extensions/long-memory" ]; then
-      printf 'Kept %s (needed by the separately installed long-memory extension)\n' "$2"
-    elif rm "$2"; then
+    if rm "$2"; then
       printf 'Removed %s\n' "$2"
     else
       status=1

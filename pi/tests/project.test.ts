@@ -5,7 +5,6 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { projectText, resolveProject } from "../extensions/shared/project.ts";
-import memoryExtension from "../extensions/long-memory/index.ts";
 
 test("project identity is canonical and distinct for folders, repositories and checkouts", async () => {
   const directory = mkdtempSync(join(tmpdir(), "project-scope-"));
@@ -32,21 +31,4 @@ test("project identity is canonical and distinct for folders, repositories and c
     execFileSync("git", ["init", "-q", join(a, "src")]);
     assert.deepEqual(await resolveProject(join(a, "src")), project);
   } finally { rmSync(directory, { recursive: true, force: true }); }
-});
-
-test("memory confirmation identifies its project before a write and project command does not need a database", async () => {
-  let tool: any;
-  let command: any;
-  let confirmation = "";
-  let output = "";
-  memoryExtension({ on() {}, registerTool(value: unknown) { tool = value; }, registerCommand(_name: string, value: unknown) { command = value; } } as never);
-  const ctx = { cwd: tmpdir(), hasUI: true, mode: "print", ui: {
-    confirm: async (_title: string, detail: string) => { confirmation = detail; return false; },
-    notify: (message: string) => { output = message; },
-  } };
-  await assert.rejects(tool.execute("id", { action: "save", scope: "project", content: "test" }, undefined, undefined, ctx), /cancelled/);
-  assert.ok(confirmation.includes(`Path: ${(await resolveProject(ctx.cwd)).root}`));
-  await command.handler("project", ctx);
-  assert.ok(output.includes("Active memory project"));
-  assert.ok(output.includes("folder scope"));
 });

@@ -22,7 +22,6 @@ export const TIPS = [
 	"Run /decision to review confirmed brainstorm decisions and coverage",
 	"Run /skill:spec <request> to draft a Markdown spec",
 	"Run /glossary <term> to look up a project term or alias",
-	"Run /memory to browse long-term global and project notes",
 	"Run /skill:teach <topic> to build a learning workspace",
 	"Press Esc right after sending to pull the message back into the editor",
 	"Press Ctrl+V to paste a clipboard image as [image #n]",

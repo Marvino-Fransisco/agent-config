@@ -14,6 +14,29 @@ is_env_path() {
   return 1
 }
 
+split_tokens() { tr -s '[:space:]<>|;&()"'"'"'' '\n'; }
+
+unquoted() {
+  printf '%s' "$1" | tr '\n' ' ' | sed -E "s/\\\\./x/g; s/'[^']*'/*/g; s/\"[^\"]*\"/*/g"
+}
+
+check_env_tokens() {
+  local tok path text
+  while IFS= read -r tok; do
+    if is_env_path "$tok"; then block ".env access via shell is not allowed"; fi
+    case "${tok##*/}" in
+      .env*[*?[]*) block ".env access via shell is not allowed" ;;
+    esac
+  done < <(printf '%s\n' "$1" | split_tokens)
+
+  # Quoted wildcards reach the command as text, so only expand the ones the shell would expand.
+  text=$(unquoted "$1")
+  if printf '%s' "$1" | grep -Eq '(^|[^[:alnum:]_.-])((ba|z|da|k)?sh[[:space:]]+-[[:alpha:]]*c|eval)([^[:alnum:]_-]|$)'; then text=$1; fi
+  for path in $(printf '%s' "$text" | split_tokens); do
+    if is_env_path "$path"; then block ".env access via shell is not allowed"; fi
+  done
+}
+
 value="(\"[^\"]*\"|'[^']*'|[^[:space:]]+)"
 commit_pattern="(^|[^[:alnum:]_.-])git[[:space:]]+((-[Cc]|--git-dir|--work-tree|--namespace|--exec-path|--config-env)[[:space:]]+$value[[:space:]]+|-[^[:space:]]+[[:space:]]+)*commit(-tree)?([^[:alnum:]_-]|\$)"
 
@@ -119,9 +142,7 @@ if [ "$tool" = "Bash" ]; then
   fi
   cwd=$(printf '%s' "$input" | jq -r '.cwd // empty')
   # scan_commit "$cmd" "${cwd:-$PWD}" 0 ""
-  for tok in $(printf '%s' "$cmd" | tr -s '[:space:]<>|;&()"'"'"'' '\n'); do
-    if is_env_path "$tok"; then block ".env access via shell is not allowed"; fi
-  done
+  check_env_tokens "$cmd"
 fi
 
 if [ "$tool" = "Read" ] || [ "$tool" = "Edit" ] || [ "$tool" = "Write" ] || [ "$tool" = "NotebookEdit" ]; then

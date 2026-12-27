@@ -8,11 +8,20 @@
       "Bash(git reset --hard*)",
       "Bash(git * reset --hard*)",
       "Read(**/.env)",
-      "Read(**/.env.*)",
-      "Bash(cat *.env*)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.development)",
+      "Read(**/.env.production)",
+      "Read(**/.env.staging)",
+      "Read(**/.env.test)",
       "Bash(* .env)",
-      "Bash(* .env.*)",
       "Edit(**/.env)",
+      "Edit(**/.env.local)",
+      "Edit(**/.env.*.local)",
+      "Edit(**/.env.development)",
+      "Edit(**/.env.production)",
+      "Edit(**/.env.staging)",
+      "Edit(**/.env.test)",
       "Bash(rm -rf*)",
       "Bash(rm -fr*)",
       "Bash(rm -r -f*)",
@@ -78,7 +87,7 @@
       "autoCompactWindow": 1000000
     },
     "claude-fable-5-2": {
-      "autoCompactWindow": 1000000
+      "autoCompactWindow": 500000
     },
     "claude-haiku-5-5": {
       "autoCompactWindow": 1000000
@@ -97,6 +106,9 @@
     },
     "claude-opus-4-7": {
       "autoCompactWindow": 1000000
+    },
+    "claude-opus-5-6": {
+      "autoCompactWindow": 500000
     }
   },
   "pluginConfigs": {

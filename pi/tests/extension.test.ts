@@ -9,7 +9,6 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import extension from "../extensions/task-memory/index.ts";
 import { createRunStats } from "../extensions/ui/widget/run-stats.ts";
 import { registerContextCommand } from "../extensions/ui/context.ts";
-import memoryExtension from "../extensions/long-memory/index.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 type Entry = { type: string; customType?: string; details?: Record<string, unknown> };
@@ -195,48 +194,10 @@ test("task panel has no cross-panel arrow navigation", async () => {
   for (const key of ["h", "l", "left", "right", "ctrl+left", "ctrl+right"]) h.panel()!.handleInput(key);
   const text = h.panel()!.render(50).join("\n");
   assert.match(text, /\[task\]/);
-  assert.doesNotMatch(text, /context|memory\]|←|→/);
-  h.events.emit("ui:panel:opening", { name: "memory" });
+  assert.doesNotMatch(text, /context|←|→/);
+  h.events.emit("ui:panel:opening", { name: "context" });
   assert.equal(h.panel(), undefined);
   await h.emit("session_shutdown");
-});
-
-test("independent memory panel replaces task and preserves text editing keys", async () => {
-  const h = harness("tui");
-  let command: any;
-  let contextCommand: any;
-  registerContextCommand({ ...h.api, registerCommand: (_name: string, value: unknown) => { contextCommand = value; } } as never);
-  memoryExtension({ ...h.api, registerTool() {}, registerCommand: (_name: string, value: unknown) => { command = value; } } as never);
-  await h.emit("session_start");
-  await h.command("");
-  assert.match(h.panel()!.render(80).join("\n"), /\[task\]/);
-  await command.handler("", h.ctx);
-  assert.match(h.panel()!.render(80).join("\n"), /\[memory\]/);
-  assert.doesNotMatch(h.panel()!.render(80).join("\n"), /\[task\]|context/);
-  h.panel()!.handleInput("tab");
-  assert.match(h.panel()!.render(80).join("\n"), /48;2;90;175;255m ⌕ SEARCH /);
-  h.panel()!.handleInput("hello");
-  assert.match(h.panel()!.render(80).join("\n"), /hello/);
-  h.panel()!.handleInput("ctrl+left");
-  assert.match(h.panel()!.render(80).join("\n"), /\[memory\]/);
-  h.panel()!.handleInput("right");
-  assert.match(h.panel()!.render(80).join("\n"), /hello/);
-  h.panel()!.handleInput("escape");
-  assert.equal(h.panel(), undefined);
-  await command.handler("", h.ctx);
-  assert.equal(h.isFocused(), true);
-  await h.command("");
-  assert.match(h.panel()!.render(80).join("\n"), /\[task\]/);
-  await command.handler("", h.ctx);
-  h.panel()!.handleInput("escape");
-  assert.equal(h.panel(), undefined);
-  await command.handler("", h.ctx);
-  await contextCommand.handler("", h.ctx);
-  assert.match(h.panel()!.render(80).join("\n"), /\[context\]/);
-  await command.handler("", h.ctx);
-  assert.match(h.panel()!.render(80).join("\n"), /\[memory\]/);
-  await h.emit("session_shutdown");
-  assert.equal(h.panel(), undefined);
 });
 
 test("context command opens its own panel and replaces task", async () => {

@@ -60,7 +60,6 @@ If Pi reports a missing `../shared/...` module, verify that all links point to t
 
 ## Optional extras
 
-- **Long-term memory:** Follow the [long-memory setup guide](../extensions/long-memory/README.md#setup) for npm dependencies, PostgreSQL with pgvector, and Gemini credentials. After setup, `/memory` should open its dashboard. None of this is required for Tutor or task-memory.
 - **tmux wheel fallback:** If you use tmux with `set -g mouse on`, you can load `tmux-scroll.conf` to map wheel events to Page Up/Down in fullscreen apps that do not report mouse input. From this checkout, run `tmux source-file "$PWD/tmux-scroll.conf"` in a running tmux session. To keep it across restarts, add `source-file /absolute/path/to/agent-config/pi/tmux-scroll.conf` after plugins in `~/.tmux.conf`. Do not restart or kill the tmux server just to reload it.
 
 ## Uninstall

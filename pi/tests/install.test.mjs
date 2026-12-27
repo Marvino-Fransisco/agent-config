@@ -50,7 +50,7 @@ test("uninstall removes owned links to retired skills and preserves unrelated sk
   assert.deepEqual(readdirSync(skills), ["local-skill"]);
 });
 
-test("uninstall leaves conflicts untouched and keeps shared for separately installed long-memory", (t) => {
+test("uninstall leaves conflicts untouched", (t) => {
   const { agent, run, succeeds } = setup(t);
   succeeds("install");
   const extensions = join(agent, "extensions");
@@ -58,13 +58,11 @@ test("uninstall leaves conflicts untouched and keeps shared for separately insta
   writeFileSync(join(extensions, "tutor"), "custom tutor");
   rmSync(join(extensions, "ui"));
   symlinkSync(join(agent, "different-checkout"), join(extensions, "ui"));
-  mkdirSync(join(extensions, "long-memory"));
   const result = run("uninstall");
   assert.equal(result.status, 1, result.error?.message ?? result.stderr);
   assert.match(result.stderr, /Left unchanged.*tutor/);
   assert.match(result.stderr, /Left unchanged.*ui/);
-  assert.match(result.stdout, /Kept.*shared/);
-  assert.deepEqual(readdirSync(extensions).sort(), ["long-memory", "shared", "tutor", "ui"]);
+  assert.deepEqual(readdirSync(extensions).sort(), ["tutor", "ui"]);
   assert.equal(readFileSync(join(extensions, "tutor"), "utf8"), "custom tutor");
   assert.deepEqual(readdirSync(join(agent, "skills")), []);
 });
