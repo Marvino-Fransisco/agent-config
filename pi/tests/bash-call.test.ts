@@ -5,7 +5,7 @@ import { Container, Spacer, Text } from "@earendil-works/pi-tui";
 import { bashCallLines, bashMeta, compactBash, countOutputLines, formatElapsed } from "../extensions/ui/bash-call.ts";
 
 const theme = { fg: (_c: string, t: string) => t, bold: (t: string) => t };
-const plain = (lines: string[]) => lines.map((line) => stripVTControlCharacters(line));
+const plain = (lines: readonly string[]) => lines.map((line) => stripVTControlCharacters(line));
 
 test("formats elapsed time and output line counts", () => {
   assert.equal(formatElapsed(5_234), "5.2s");
@@ -42,7 +42,7 @@ test("compact bash renderer keeps the built-in output but moves the timer into t
   const call = renderers.renderCall!({ command: "npm test" }, theme as never, context);
   const result = renderers.renderResult!({ content: [{ type: "text", text: "a\nb" }] } as never, { expanded: false, isPartial: false }, theme as never, context) as Container;
   assert.equal(result.children.length, 1);
-  assert.deepEqual(plain(call.render(60) as string[]), ["$ npm test (2.0s · 2 lines)"]);
+  assert.deepEqual(plain(call.render(60)), ["$ npm test (2.0s · 2 lines)"]);
   context.lastComponent = call;
   assert.equal(renderers.renderCall!({ command: "npm test" }, theme as never, context), call);
 });

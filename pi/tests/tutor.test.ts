@@ -100,7 +100,7 @@ test("workspace tools cite line numbers and refuse paths escaping the workspace"
   await writeFile(join(root, "src", "withdrawal policy.md"), "reference only");
   await writeFile(join(root, ".ignore"), "ignored.ts\n");
   await writeFile(join(root, "ignored.ts"), "");
-  const provider = tutorAutocomplete(root, [], assert.fail);
+  const provider = tutorAutocomplete(root, [], (error) => { throw error; });
   const options = { signal: new AbortController().signal };
   const files = await provider.getSuggestions(["@"], 0, 1, options);
   assert.deepEqual(files?.items.map(({ description }) => description).sort(), ["src", "src/policy.ts", "src/withdrawal policy.md"]);
@@ -307,7 +307,7 @@ test("Tutor uses frozen history and fills the Main draft only after handoff conf
         const reply = { role: "assistant", content, api: model.api, model: model.id, provider: model.provider,
           stopReason: requests.length === 1 ? "toolUse" : "stop", timestamp: Date.now() };
         return { async *[Symbol.asyncIterator]() {
-          if (content[0].type === "text") {
+          if ("text" in content[0]) {
             yield { type: "start", partial: reply };
             yield { type: "text_delta", contentIndex: 0, delta: content[0].text, partial: reply };
             if (requests.length === 2) deadline.abort(new Error("Three minutes elapsed during streaming"));

@@ -25,8 +25,7 @@ test("compaction retains a budgeted complete tail and identifies its source", ()
   branch.push({ type: "message", id: "first", message: { role: "user", content: "old" } }, { type: "compaction", id: "previous" }, { type: "message", id: "tail", message: { role: "user", content: "recent" } });
   const draft = compactionDraft(pi as never, ctx as never, "summary", { hash: "abc" });
   assert.equal(draft.firstKeptEntryId, "tail");
-  assert.equal(draft.details?.source, "task-memory");
-  assert.equal(draft.details?.hash, "abc");
+  assert.partialDeepStrictEqual(draft.details, { source: "task-memory", hash: "abc" });
 });
 
 test("summary and tail caps scale down to small windows and obey model overrides", () => {

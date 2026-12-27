@@ -76,8 +76,10 @@ test("interactive input with markers is transformed to carry the images", async 
 
 test("image patches are installed when the extension loads, before /reload rebuilds the chat", async () => {
   const { InteractiveMode, ToolExecutionComponent } = await import("@earendil-works/pi-coding-agent");
-  const before = [InteractiveMode.prototype.addMessageToChat, ToolExecutionComponent.prototype.updateDisplay];
+  const chatMethod = () => Reflect.get(InteractiveMode.prototype, "addMessageToChat");
+  const toolMethod = () => Reflect.get(ToolExecutionComponent.prototype, "updateDisplay");
+  const before = [chatMethod(), toolMethod()];
   extension({ registerCommand: () => {}, registerShortcut: () => {}, getCommands: () => [], on: () => {}, events: { on: () => () => {}, emit: () => {} } } as never);
-  assert.notEqual(InteractiveMode.prototype.addMessageToChat, before[0]);
-  assert.notEqual(ToolExecutionComponent.prototype.updateDisplay, before[1]);
+  assert.notEqual(chatMethod(), before[0]);
+  assert.notEqual(toolMethod(), before[1]);
 });
